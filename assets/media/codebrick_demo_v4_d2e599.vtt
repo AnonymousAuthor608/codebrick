@@ -1,0 +1,28 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:06.445
+A brick can look aligned—and still fail to lock. How do we prove a robot truly built it?
+
+00:00:07.200 --> 00:00:13.044
+In Codebrick, a model sees two RGB-D cameras and writes Python to drive the arm.
+
+00:00:13.500 --> 00:00:19.733
+Working in stages from loose parts, it builds the base, raises supports, and seats the interior.
+
+00:00:25.200 --> 00:00:31.045
+When a grasp misses, it reads the new frame and receipt, edits its code, and snaps it home.
+
+00:00:32.200 --> 00:00:38.201
+The arm pulls clear. The build holds for one full second—eighteen of eighteen stud locks.
+
+00:00:39.300 --> 00:00:46.553
+Across three hundred eighty-four verified tasks, continuous control scales from two bricks to one hundred six.
+
+00:00:47.200 --> 00:00:53.312
+Camera-guided routines clear faults, spare healthy builds, and coordinate dual arms without collision.
+
+00:00:54.300 --> 00:01:01.404
+The same tasks transfer from Franka Panda to SO-101—even from functional design to physical build.
+
+00:01:04.500 --> 00:01:10.369
+Codebrick. Three hundred eighty-four physics-verified tasks. Zero replay drift.

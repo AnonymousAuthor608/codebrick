@@ -1,0 +1,34 @@
+WEBVTT
+
+00:00:00.160 --> 00:00:06.746
+A brick can look aligned—and still fail to lock. How do we prove a robot actually built it?
+
+00:00:08.160 --> 00:00:13.682
+In Codebrick, a multimodal model receives a public structured goal and two camera views, then writes code to control the arm.
+
+00:00:14.160 --> 00:00:21.552
+Working in stages from loose parts, it builds the supports and fits the inner seating before the roof closes access.
+
+00:00:26.160 --> 00:00:32.474
+When a step misses, the model inspects the new frame and receipt, revises its code, and clicks it home.
+
+00:00:35.160 --> 00:00:44.616
+The arm withdraws. The build holds for one second. On this layout, H0 connects eight. Staged H1 connects all eighteen.
+
+00:00:46.160 --> 00:00:55.682
+Codebrick spans three hundred eighty-four physics-verified tasks—scaling from two-brick snaps through fourteen-color thin-plate builds up to one hundred six pieces.
+
+00:00:57.160 --> 00:01:01.709
+Every single part is placed by continuous control and native stud-contact physics.
+
+00:01:02.160 --> 00:01:08.472
+Camera-guided routines diagnose faults—clearing a blocked gate while leaving a healthy one untouched.
+
+00:01:10.160 --> 00:01:16.172
+On the same bench design, Franka Panda and SO-101 each add three seat panels.
+
+00:01:18.160 --> 00:01:26.009
+Given functional goals, the model designs a skylight station. The robot builds it, and physics checks every connection.
+
+00:01:29.350 --> 00:01:37.607
+Codebrick. Three hundred eighty-four verified tasks. Zero replay drift. Replayable robot actions, verified by physics.

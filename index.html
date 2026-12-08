@@ -1,0 +1,743 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Codebrick · Embodied Precision Assembly Benchmark &amp; Studio</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d121b' stroke='%2314b8a6' stroke-width='1.5'/%3E%3Ccircle cx='11' cy='11' r='3.4' fill='%2314b8a6'/%3E%3Ccircle cx='21' cy='11' r='3.4' fill='%2314b8a6'/%3E%3Ccircle cx='11' cy='21' r='3.4' fill='%2314b8a6'/%3E%3Ccircle cx='21' cy='21' r='3.4' fill='%23f8fafc'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./app.css">
+</head>
+<body>
+  <!-- ==================== GLOBAL PUBLICATION TOPBAR ==================== -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand" id="brand-home" role="button" tabindex="0" aria-label="Codebrick Home">
+        <span class="brand-mark" aria-hidden="true">
+          <span></span><span></span><span></span><span></span>
+        </span>
+        <div>
+          <strong>CODEBRICK</strong>
+          <small>PRECISION ASSEMBLY BENCHMARK</small>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" role="tablist" aria-label="Primary navigation">
+        <button class="nav-tab active" data-tab="overview" role="tab" aria-selected="true">Project Page</button>
+        <button class="nav-tab" data-tab="casebank" role="tab" aria-selected="false">
+          Casebank Explorer <span class="tab-pill" id="tab-case-count">384</span>
+        </button>
+        <button class="nav-tab" data-tab="live" role="tab" aria-selected="false">
+          <span class="live-dot-mini" id="nav-live-dot"></span>
+          Live &amp; Archive <span class="tab-pill" id="tab-live-count">0</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="cmd-trigger" id="btn-open-cmd" type="button" title="Quick Search Cases, Reels &amp; Runs (⌘K)">
+          <span class="cmd-icon" aria-hidden="true">⌕</span>
+          <span>Search tasks…</span>
+          <kbd>Ctrl+K</kbd>
+        </button>
+        <button class="topbar-live-pill" id="topbar-live-pill" data-jump="live" type="button" hidden>
+          <span class="pulse-dot"></span>
+          <span id="topbar-live-text">LIVE</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- ==================== TAB 1: FLAGSHIP PROJECT PAGE ==================== -->
+    <section id="view-overview" class="view active">
+
+      <!-- 1. DARK OBSIDIAN ARCHITECTURAL HERO -->
+      <div class="proj-hero">
+        <div class="proj-hero-grid-bg" aria-hidden="true"></div>
+        <div class="proj-hero-grid">
+          <div class="proj-hero-copy">
+            <div class="proj-pill-row">
+              <span class="proj-pill pill-teal"><span class="pulse-dot"></span> OFFICIAL BENCHMARK</span>
+              <span class="proj-pill">ISAAC SIM 5.1 · BRICKSIM</span>
+              <span class="proj-pill pill-pass">0.000 mm REPLAY DRIFT</span>
+            </div>
+
+            <div class="hero-kicker-en">EMBODIED PRECISION ASSEMBLY &amp; CLOSED-LOOP EVAL STUDIO</div>
+            <h1>
+              Codebrick<span class="grad-accent">.</span>
+              <span class="hero-sub-title">Replayable Robot Actions, Verified by Physics.</span>
+            </h1>
+            <p class="proj-lead">
+              No kinematic snapping or visual shortcuts — every brick is grasped and pressed via
+              <strong>20 Hz continuous Cartesian IK</strong> with native stud-contact physics, then audited in an isolated zero-privilege process for
+              <strong>6D pose (≤ 2 mm / 5°), full connection topology, and a 1.0 s free-standing hold</strong>.
+            </p>
+
+            <div class="proj-cta-row">
+              <button class="btn btn-glow" id="btn-hero-watch" type="button">▶ Watch Flagship Film</button>
+              <button class="btn btn-ghost" data-jump="casebank" type="button">Explore 384 Tasks →</button>
+              <button class="btn btn-ghost" id="btn-jump-lite" type="button">Lite Subset (100)</button>
+              <button class="btn btn-ghost" data-jump="live" type="button">Live Wall</button>
+            </div>
+
+            <div class="proj-kpi-strip" id="hero-metrics"></div>
+          </div>
+
+          <div class="proj-hero-cinema">
+            <div class="cinema-frame">
+              <div class="cinema-chrome">
+                <div class="chrome-left">
+                  <div class="chrome-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+                  <span class="mono cinema-filename" id="hero-video-label">RTX Studio Preview · 1080p</span>
+                </div>
+                <div class="chrome-right">
+                  <span class="prov-pill prov-replay" id="hero-provenance">ENGINEERING REPLAY</span>
+                  <button class="chrome-btn" id="hero-mute-btn" type="button">🔇 Muted</button>
+                </div>
+              </div>
+              <div class="cinema-video-wrap">
+                <video id="hero-ambient-video" autoplay muted loop playsinline preload="metadata"></video>
+                <div class="cinema-glass-overlay">
+                  <div class="cinema-overlay-chips">
+                    <span class="hud-chip">2–106 pcs · 14-Color ABS</span>
+                    <span class="hud-chip">Native Stud Physics</span>
+                    <span class="hud-chip">384/384 Zero Drift</span>
+                  </div>
+                  <button class="btn btn-xs btn-glass" id="btn-hero-theater-jump" type="button">Full Film &amp; Chapters ↗</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. CURATED 14-COLOR FLAGSHIP MARQUEE -->
+      <div class="marquee-section">
+        <div class="section-header-inline">
+          <div>
+            <span class="sec-kicker">CURATED FLAGSHIP BUILDS · CLICK ANY CARD FOR 3D CAD BLUEPRINT</span>
+            <h2 id="marquee-heading">Physics-Verified Gallery (2–106 Pieces · 14-Color ABS · 3.2 mm Plates)</h2>
+          </div>
+          <button class="btn btn-sm btn-ghost" data-jump="casebank" type="button">Browse All 384 Tasks →</button>
+        </div>
+        <div class="marquee-viewport">
+          <div class="marquee-track" id="marquee-track"></div>
+        </div>
+      </div>
+
+      <!-- 3. CAD-GRADE INTERACTIVE 3D BLUEPRINT STUDIO -->
+      <article class="panel bp-hero-panel" id="hero-bp-section">
+        <div class="bp-hero-grid">
+          <div class="bp-hero-controls">
+            <span class="sec-kicker">INTERACTIVE 3D CAD BLUEPRINT STUDIO · REAL BENCHMARK GEOMETRY</span>
+            <h2>Inspect Stud Topology, Explode Layers &amp; Auto-Build</h2>
+            <p class="panel-lead">
+              Driven directly by benchmark ground-truth brick coordinates and stud connection graphs — spanning
+              <strong>106-piece flagship hubs</strong>, <strong>dual-batch builds</strong>, and <strong>3.2 mm thin plates</strong>.
+              Drag to orbit 360°, scroll to zoom, and click any brick to inspect its connections.
+            </p>
+
+            <div class="bp-tab-row" id="hero-bp-tabs" role="tablist" aria-label="Featured 3D blueprints"></div>
+
+            <div class="bp-scrubber-card">
+              <div class="bp-scrubber-top">
+                <button class="btn btn-glow btn-sm bp-play-btn" id="hero-bp-play" type="button">▶ Auto-Build</button>
+                <div class="bp-preset-group" id="hero-bp-presets" aria-label="Camera presets">
+                  <button class="preset-btn active" data-preset="iso" type="button">ISO</button>
+                  <button class="preset-btn" data-preset="front" type="button">FRONT</button>
+                  <button class="preset-btn" data-preset="side" type="button">SIDE</button>
+                  <button class="preset-btn" data-preset="top" type="button">TOP</button>
+                </div>
+                <span class="bp-layer-badge mono" id="hero-bp-layer-label">All Layers</span>
+              </div>
+
+              <div class="bp-slider-row">
+                <span class="mono bp-slider-cap">SLICE</span>
+                <input type="range" class="bp-range" id="hero-bp-layer" min="0" max="1" value="1" aria-label="Layer Z-slice">
+              </div>
+
+              <div class="bp-slider-row">
+                <span class="mono bp-slider-cap">EXPLODE</span>
+                <input type="range" class="bp-range" id="hero-bp-explode" min="0" max="100" value="0" aria-label="Exploded Z-gap">
+                <span class="mono bp-slider-val" id="hero-bp-explode-val">0%</span>
+              </div>
+            </div>
+
+            <div class="bp-telemetry" id="hero-bp-meta"></div>
+
+            <div class="bp-inspector" id="hero-bp-inspector">
+              <span class="mono bp-insp-hint">Hover or click any brick on the 3D stage to inspect footprint, layer &amp; connections.</span>
+            </div>
+
+            <div class="bp-controls-foot">
+              <span class="bp-orbit-hint mono">↻ DRAG 360° · SCROLL ZOOM · DBL-CLICK RESET</span>
+              <button class="btn btn-sm btn-ghost" id="hero-bp-inspect" type="button">Open Full Case Card →</button>
+            </div>
+          </div>
+
+          <div class="bp-hero-stage">
+            <div class="bp-canvas-frame">
+              <div class="bp-stage-hud">
+                <span class="bp-hud-pill"><span class="pulse-dot"></span> CAD ISO 3D · ORBIT + ZOOM</span>
+                <div class="bp-zoom-controls">
+                  <button class="zoom-btn" id="hero-bp-zoom-out" type="button" title="Zoom out">−</button>
+                  <button class="zoom-btn" id="hero-bp-zoom-reset" type="button" title="Reset view">1:1</button>
+                  <button class="zoom-btn" id="hero-bp-zoom-in" type="button" title="Zoom in">+</button>
+                </div>
+              </div>
+              <canvas id="hero-bp-canvas" width="760" height="480" aria-label="Interactive 3D CAD brick blueprint"></canvas>
+              <div class="bp-stage-foot mono">
+                <span>KAHN TOPOLOGICAL DEPTH SORT · STUD OCCLUSION CULL</span>
+                <span>CLICK BRICK TO ISOLATE NEIGHBORS</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 4. BENCHMARK TAXONOMY: FOUR-PILLAR BENTO -->
+      <div class="bento-section">
+        <div class="section-header-center">
+          <span class="sec-kicker">BENCHMARK TAXONOMY · 228 ZERO-LEAKAGE MOTHER GROUPS</span>
+          <h2>Four Core Assembly Dimensions: From 2-Brick Snaps to 106-Piece Hubs &amp; Blind Repair</h2>
+          <p>Spanning foundational geometry, long-horizon full builds, zero-break incremental completion, and paired fault diagnosis — strictly split into 263 Dev and 121 Held-Out tasks via 3D voxel IoU isolation.</p>
+        </div>
+        <div class="bento-grid" id="bento-grid"></div>
+      </div>
+
+      <!-- 5. MULTI-EMBODIMENT & FUNCTIONAL DESIGN 3-CARD MEDIA STRIP -->
+      <div class="embodiment-section" id="embodiment-section">
+        <div class="section-header-inline">
+          <div>
+            <span class="sec-kicker">CROSS-EMBODIMENT &amp; FUNCTIONAL SYNTHESIS · HOVER TO PLAY</span>
+            <h2>Same Public RGB-D Interface Across Robot Morphologies &amp; Model-Designed Structures</h2>
+          </div>
+          <button class="btn btn-sm btn-ghost" id="btn-jump-theater-reels" type="button">All Studio Reels →</button>
+        </div>
+        <div class="embodiment-grid" id="embodiment-grid"></div>
+      </div>
+
+      <!-- 6. INTERACTIVE 3-WAY D-CLASS BLIND REPAIR DIAGNOSTICS -->
+      <article class="panel repair-panel" id="repair-section">
+        <div class="split-showcase">
+          <div class="split-copy">
+            <span class="sec-kicker kicker-warn">INTERACTIVE VISUAL DIAGNOSTICS · CATEGORY D (62 PAIRED CASES)</span>
+            <h2>Blind Fault Diagnosis &amp; Zero-Touch Restraint</h2>
+            <p class="panel-lead">
+              Every Category D task pairs an identical public prompt across two scenes: in the <strong>Fault</strong> trial, the robot must pinpoint and fix the defect with <strong>0 broken protected edges</strong>; in the <strong>Healthy</strong> control, it must recognize structural integrity and finish with <strong>0.0 N zero-contact restraint</strong>.
+            </p>
+
+            <div class="pair-switcher" id="pair-switcher"></div>
+
+            <div class="repair-mode-bar">
+              <div class="segmented" id="ba-mode-switch">
+                <button class="seg-btn active" data-mode="healthy" type="button">Fault (Before) vs Healthy</button>
+                <button class="seg-btn" data-mode="repaired" type="button">Fault (Before) vs Repaired (After)</button>
+              </div>
+              <label class="chip-toggle warn-toggle">
+                <input type="checkbox" id="ba-heatmap-toggle">
+                <span>T3 Pixel-Diff Heatmap</span>
+              </label>
+            </div>
+
+            <div class="pair-telemetry" id="pair-telemetry"></div>
+          </div>
+
+          <div class="compare-stage">
+            <div class="ba-wrap" id="ba-wrap">
+              <img id="ba-right" alt="Healthy control or repaired state" draggable="false">
+              <div class="ba-clip" id="ba-clip">
+                <img id="ba-fault" alt="Pre-repair fault state" draggable="false">
+                <img id="ba-heatmap" class="ba-heatmap-layer" alt="T3 pixel difference heatmap" draggable="false" hidden>
+              </div>
+              <div class="ba-handle" id="ba-handle" aria-hidden="true">
+                <span>◀ ▶</span>
+              </div>
+              <span class="ba-label left" id="ba-label-left">FAULT · BEFORE REPAIR</span>
+              <span class="ba-label right" id="ba-label-right">HEALTHY · ZERO-TOUCH</span>
+              <input type="range" class="ba-range" id="ba-range" min="5" max="95" value="52" aria-label="Drag to compare pre-repair fault against healthy or repaired state">
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 7. INTERACTIVE 4-STEP "CODE -> PHYSICS -> SELF-CORRECTION" WALKTHROUGH -->
+      <article class="panel walkthrough-panel" id="walkthrough-section">
+        <div class="panel-head">
+          <div>
+            <span class="sec-kicker">AUTHENTIC CLOSED-LOOP TRACE · STATION-16 (SEED 4102) · H0 8/18 → H1 18/18</span>
+            <h2>Code → Physics → Visual Self-Correction Walkthrough</h2>
+            <p>Inspect the real zero-privilege Code-as-Policies loop: dual RGB-D observations, authentic Python robot scripts, 20 Hz IK + 80 N force guard, and visual error recovery.</p>
+          </div>
+          <div class="panel-head-actions">
+            <span class="prov-pill prov-model">MODEL RUN · REAL LOGS</span>
+            <button class="btn btn-sm btn-ghost" id="btn-paper-figure" type="button">View Paper Pipeline Figure ↗</button>
+          </div>
+        </div>
+
+        <div class="wt-stepper" id="wt-stepper" role="tablist" aria-label="Closed-loop execution steps"></div>
+
+        <div class="wt-stage">
+          <div class="wt-visual-col">
+            <div class="wt-cam-grid" id="wt-cam-grid"></div>
+            <div class="wt-receipt-card" id="wt-receipt"></div>
+          </div>
+          <div class="wt-code-col">
+            <div class="wt-code-chrome">
+              <span class="mono" id="wt-code-filename">station_h1_stage.py</span>
+              <span class="mono wt-code-badge" id="wt-code-badge">128 MiB SANDBOX · 20 Hz IK</span>
+            </div>
+            <pre class="wt-code-block" id="wt-code-block"></pre>
+            <div class="wt-step-desc" id="wt-step-desc"></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 8. CLOSED-LOOP SCALING CURVE (SVG) & BENCHMARK COMPOSITION -->
+      <div class="grid-2" id="analytics-section">
+        <article class="panel">
+          <div class="panel-head">
+            <div>
+              <span class="sec-kicker">CLOSED-LOOP ADVANTAGE · VERIFIED SCALING PANEL</span>
+              <h2>Open-Loop H0 vs Closed-Loop Revision H1 Scaling Curve</h2>
+              <p>Median pose completion across identical 16 / 32 / 64-piece layouts (Station / Bridge / Chair): closed-loop visual revision yields 2.2×–8.3× gains.</p>
+            </div>
+          </div>
+          <div id="scaling-chart" class="scaling-chart"></div>
+          <div class="scaling-deltas" id="scaling-deltas"></div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-head">
+            <div>
+              <span class="sec-kicker">BENCHMARK COMPOSITION · ZERO-DRIFT VERIFICATION</span>
+              <h2>Split Distribution, Difficulty Tiers &amp; Physical Features</h2>
+              <p>Every task independently replayed across isolated processes with deterministic physics validation.</p>
+            </div>
+            <span class="prov-pill prov-pass" id="noise-floor-badge">60/60 · 0.000 mm DRIFT</span>
+          </div>
+          <div id="cat-breakdown" class="breakdown-list"></div>
+          <div id="tier-breakdown" class="tier-grid"></div>
+          <div id="feature-chips" class="feature-chips"></div>
+        </article>
+      </div>
+
+      <!-- 9. FLAGSHIP FILM & CURATED RTX STUDIO REELS THEATER -->
+      <article class="panel theater-panel" id="video-theater">
+        <div class="panel-head">
+          <div>
+            <span class="sec-kicker">OFFICIAL FLAGSHIP FILM &amp; CURATED STUDIO REELS · 1080P RTX</span>
+            <h2>Flagship Showcase &amp; Categorized Studio Reels</h2>
+            <p>Watch the full narrated flagship film with chapter navigation, or switch directly to focused RTX reels covering closed-loop recovery, 2–106 piece scale, blind repair, dual-arm cooperation, and cross-robot transfer.</p>
+          </div>
+          <div class="reel-cat-pills" id="reel-cat-pills"></div>
+        </div>
+        <div class="reel-layout" id="reel-layout">
+          <div class="reel-stage">
+            <div class="reel-video-shell">
+              <video id="demo-player" controls preload="metadata" playsinline crossorigin="anonymous"></video>
+            </div>
+            <div class="theater-chapters-wrap" id="demo-chapters-wrap">
+              <span class="chapters-label mono">CHAPTERS</span>
+              <div class="chapter-pills theater-chapters" id="demo-chapters" aria-label="Film chapter markers"></div>
+            </div>
+            <div class="reel-caption">
+              <div class="reel-caption-left">
+                <span class="prov-pill prov-model" id="demo-prov-pill">MODEL + ENGINEERING</span>
+                <strong id="demo-title">—</strong>
+              </div>
+              <span id="demo-sub" class="mono text-muted">—</span>
+            </div>
+          </div>
+          <div class="reel-list" id="demo-list"></div>
+        </div>
+      </article>
+
+      <!-- 10. FRONTIER MODEL LEADERBOARD (PANEL-GROUPED) -->
+      <article class="panel leaderboard-panel" id="model-leaderboard-panel">
+        <div class="panel-head">
+          <div>
+            <span class="sec-kicker">FRONTIER MODEL LEADERBOARD · STRICT PHYSICAL EVALUATION</span>
+            <h2>Model Evaluation Leaderboard</h2>
+            <p>Grouped by benchmark panel to prevent cross-protocol distortion. Strict pass requires ≤ 2 mm / 5° pose accuracy, 100% connection topology, 0 extra edges, and a 1.0 s free-standing hold.</p>
+          </div>
+          <div class="segmented" id="lb-panel-switch">
+            <button class="seg-btn active" data-panel="freeze_v1" type="button">Official Benchmark</button>
+            <button class="seg-btn" data-panel="legacy_assembly_expansion_v1" type="button">Legacy Expansion</button>
+            <button class="seg-btn" data-panel="all" type="button">All Panels</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table leaderboard-table" id="model-leaderboard-table">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Panel</th>
+                <th>Episodes (Live / Done / Total)</th>
+                <th>Strict Pass Rate</th>
+                <th>Mean Pose Acc.</th>
+                <th>Mean Edge Acc.</th>
+                <th>Output / Reasoning Tokens</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="model-leaderboard-tbody"></tbody>
+          </table>
+        </div>
+      </article>
+
+      <!-- 11. EVALUATION BATCHES LEDGER -->
+      <article class="panel">
+        <div class="panel-head">
+          <div>
+            <span class="sec-kicker">EVALUATION LEDGER · MOTHER-GROUP EQUAL WEIGHTED</span>
+            <h2>Evaluation Batches</h2>
+            <p>Automatically indexed from local benchmark runs; click any batch to jump directly into the Multi-Stream Live &amp; Replay Wall.</p>
+          </div>
+          <button class="btn btn-sm btn-ghost" id="btn-refresh-overview" type="button">↻ Refresh Ledger</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="batches-table">
+            <thead>
+              <tr>
+                <th>Batch Directory</th>
+                <th>Panel / Split</th>
+                <th>Models</th>
+                <th>Progress (Live / Done / Reg)</th>
+                <th>Strict Passed</th>
+                <th>Mother-Eq. Pass</th>
+                <th>Output Tokens</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="batches-tbody"></tbody>
+          </table>
+        </div>
+      </article>
+
+      <!-- 12. CRYPTOGRAPHIC SEALS FOOTER -->
+      <div class="seal-bar" id="seal-bar"></div>
+    </section>
+
+    <!-- ==================== TAB 2: CASEBANK EXPLORER ==================== -->
+    <section id="view-casebank" class="view">
+      <div class="filter-bar">
+        <div class="filter-row">
+          <div class="segmented" id="dataset-switch">
+            <button class="seg-btn active" data-dataset="freeze-v1" type="button">All Tasks (384)</button>
+            <button class="seg-btn" data-dataset="lite-v0" type="button">Codebrick Lite (100)</button>
+          </div>
+
+          <div class="segmented" id="cat-switch">
+            <button class="seg-btn active" data-cat="ALL" type="button">All</button>
+            <button class="seg-btn" data-cat="A" type="button">A · Foundations</button>
+            <button class="seg-btn" data-cat="B" type="button">B · Full Works</button>
+            <button class="seg-btn" data-cat="C" type="button">C · Completion</button>
+            <button class="seg-btn" data-cat="D" type="button">D · Blind Repair</button>
+          </div>
+
+          <div class="segmented" id="split-switch">
+            <button class="seg-btn active" data-split="ALL" type="button">All Splits</button>
+            <button class="seg-btn" data-split="dev" type="button">Dev</button>
+            <button class="seg-btn" data-split="heldout" type="button">Held-Out</button>
+          </div>
+        </div>
+
+        <div class="filter-row">
+          <input type="search" id="case-search" class="input-search" placeholder="Search task ID (B203 / D102), title, family, mother group, mechanism…">
+          <select id="case-tier" class="select-input" aria-label="Difficulty tier">
+            <option value="ALL">All Tiers</option>
+            <option value="Easy">Easy</option>
+            <option value="Medium">Medium</option>
+            <option value="Hard">Hard</option>
+            <option value="Flagship">Flagship</option>
+            <option value="DualBatch">DualBatch</option>
+          </select>
+          <select id="case-sort" class="select-input" aria-label="Sort order">
+            <option value="id">Sort by Task ID</option>
+            <option value="pieces-desc">Pieces: High → Low</option>
+            <option value="pieces-asc">Pieces: Low → High</option>
+            <option value="cat">Category A → D</option>
+          </select>
+
+          <label class="chip-toggle"><input type="checkbox" id="flt-color14"><span>14-Color</span></label>
+          <label class="chip-toggle"><input type="checkbox" id="flt-dualbatch"><span>Dual-Batch</span></label>
+          <label class="chip-toggle"><input type="checkbox" id="flt-dualarm"><span>Dual-Arm</span></label>
+          <label class="chip-toggle"><input type="checkbox" id="flt-plates"><span>Thin Plates</span></label>
+
+          <span class="filter-count mono" id="case-filter-count">Showing 0 tasks</span>
+        </div>
+      </div>
+
+      <div class="case-grid" id="case-grid"></div>
+      <div class="load-more-wrap" id="load-more-wrap" hidden>
+        <button class="btn btn-ghost" id="btn-load-more" type="button">Load More Tasks</button>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: LIVE BROADCAST & ARCHIVE ==================== -->
+    <section id="view-live" class="view">
+      <div class="broadcast-wall">
+        <div class="broadcast-head">
+          <div class="broadcast-title">
+            <div class="broadcast-pill-row">
+              <span class="on-air-pill" id="on-air-pill"><span class="pulse-dot"></span> LIVE BROADCAST WALL</span>
+              <div class="sys-strip" id="sys-strip" title="Host GPU and perception/planning service telemetry">
+                <span class="sys-pill" id="sys-gpu">GPU —</span>
+                <span class="sys-pill" id="sys-sam3">SAM3 —</span>
+                <span class="sys-pill" id="sys-pyroki">PyRoki —</span>
+              </div>
+            </div>
+            <h2>Multi-Stream Live Evaluation Control Room</h2>
+            <p id="live-sync-meta">Auto-syncs camera frames, script logs, and token usage every 2.5 s; pin any archived episode side-by-side for direct comparison.</p>
+          </div>
+          <div class="broadcast-controls">
+            <div class="segmented" id="wall-cols">
+              <button class="seg-btn active" data-cols="auto" type="button">Auto</button>
+              <button class="seg-btn" data-cols="1" type="button">1×</button>
+              <button class="seg-btn" data-cols="2" type="button">2×</button>
+              <button class="seg-btn" data-cols="3" type="button">3×</button>
+            </div>
+            <label class="chip-toggle"><input type="checkbox" id="live-auto-refresh" checked><span>Auto-Sync</span></label>
+            <button class="btn btn-sm btn-ghost" id="btn-live-refresh" type="button">↻ Sync Now</button>
+            <button class="btn btn-sm btn-ghost" id="btn-clear-pins" type="button" hidden>Clear Pins</button>
+          </div>
+        </div>
+
+        <div class="wall-grid cols-auto" id="live-wall-grid"></div>
+      </div>
+
+      <article class="panel archive-panel">
+        <div class="panel-head">
+          <div>
+            <span class="sec-kicker">EPISODE ARCHIVE · FULL MODEL TRACE &amp; SCORECARD</span>
+            <h2>Completed &amp; Active Evaluation Episodes</h2>
+            <p>Browse all real model evaluation runs; open the turn-by-turn Replay Theater or pin runs onto the Live Wall.</p>
+          </div>
+          <div class="archive-counts" id="archive-counts"></div>
+        </div>
+
+        <div class="filter-row archive-filters">
+          <input type="search" id="run-search" class="input-search" placeholder="Search task ID, batch, or model name…">
+          <select id="run-batch" class="select-input" aria-label="Filter by batch"><option value="ALL">All Batches</option></select>
+          <select id="run-model" class="select-input" aria-label="Filter by model"><option value="ALL">All Models</option></select>
+          <select id="run-state" class="select-input" aria-label="Filter by state">
+            <option value="ALL">All States</option>
+            <option value="running">Running (LIVE)</option>
+            <option value="success">Strict Pass</option>
+            <option value="failed">Failed</option>
+            <option value="interrupted">Interrupted</option>
+          </select>
+          <select id="run-cat" class="select-input" aria-label="Filter by category">
+            <option value="ALL">All Categories</option>
+            <option value="A">A · Foundations</option>
+            <option value="B">B · Full Works</option>
+            <option value="C">C · Completion</option>
+            <option value="D">D · Blind Repair</option>
+          </select>
+        </div>
+
+        <div class="run-grid" id="run-archive-grid"></div>
+      </article>
+    </section>
+  </main>
+
+  <!-- ==================== MODAL 1: CASE DETAIL & 3D CAD BLUEPRINT ==================== -->
+  <div class="modal-backdrop" id="case-modal" hidden>
+    <div class="modal-dialog modal-xl" role="dialog" aria-modal="true" aria-labelledby="cm-title">
+      <div class="modal-header">
+        <div>
+          <div class="cm-badges" id="cm-badges"></div>
+          <h2 id="cm-title">—</h2>
+          <p class="cm-sub" id="cm-sub">—</p>
+        </div>
+        <button class="icon-close" id="cm-close" type="button" aria-label="Close modal">✕</button>
+      </div>
+      <div class="modal-body cm-layout">
+        <div class="cm-visuals">
+          <div class="cm-view-tabs" id="cm-view-tabs"></div>
+          <div class="cm-stage" id="cm-stage">
+            <img id="cm-photo" alt="Case render" hidden>
+
+            <div id="cm-dual-compare" class="dual-compare" hidden>
+              <figure>
+                <figcaption>Fault State (Before Repair)</figcaption>
+                <img id="cm-img-fault" alt="Pre-repair fault state">
+              </figure>
+              <figure>
+                <figcaption>Healthy Control (Zero-Touch)</figcaption>
+                <img id="cm-img-healthy" alt="Healthy control state">
+              </figure>
+              <figure id="cm-fig-repaired" hidden>
+                <figcaption>Repaired Final State (After Repair)</figcaption>
+                <img id="cm-img-repaired" alt="Post-repair final state">
+              </figure>
+            </div>
+
+            <div id="cm-heatmap-wrap" class="heatmap-gallery" hidden></div>
+
+            <div id="cm-blueprint-wrap" class="blueprint-wrap" hidden>
+              <div class="bp-canvases">
+                <figure class="bp-iso-fig">
+                  <figcaption>
+                    <span>3D CAD Isometric View</span>
+                    <span class="mono bp-drag-tag">↻ DRAG 360° · SCROLL ZOOM · CLICK BRICK</span>
+                  </figcaption>
+                  <canvas id="bp-iso" width="520" height="360"></canvas>
+                </figure>
+                <figure>
+                  <figcaption>Top-Down Stud Layout</figcaption>
+                  <canvas id="bp-top" width="360" height="360"></canvas>
+                </figure>
+              </div>
+              <div class="bp-controls">
+                <label class="bp-ctrl-inline">Layer Z-Slice <input type="range" id="bp-layer" min="0" max="1" value="1"></label>
+                <span id="bp-layer-label" class="mono">All Layers</span>
+                <label class="bp-ctrl-inline">Explode <input type="range" id="bp-explode" min="0" max="100" value="0"></label>
+                <label class="chip-toggle"><input type="checkbox" id="bp-show-prot" checked><span>Highlight Protected</span></label>
+              </div>
+              <div class="bp-inspector compact" id="cm-bp-inspector">
+                <span class="mono bp-insp-hint">Click any brick to inspect ID, stud dimensions, layer &amp; connected neighbors.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="cm-meta">
+          <div class="meta-card">
+            <h3>Public Task Goal</h3>
+            <p class="goal-text" id="cm-instruction">—</p>
+            <p class="goal-sub" id="cm-initial">—</p>
+          </div>
+          <div class="meta-card">
+            <h3>Physics &amp; Execution Budget</h3>
+            <dl class="kv-grid" id="cm-kv"></dl>
+          </div>
+          <div class="meta-card" id="cm-vis-card" hidden>
+            <h3>Category D Public Visibility Audit (T3)</h3>
+            <div id="cm-vis-info"></div>
+          </div>
+          <div class="meta-card">
+            <h3>Linked Model Evaluations</h3>
+            <div id="cm-runs"></div>
+          </div>
+          <div class="meta-card">
+            <h3>Cryptographic Fingerprints &amp; Paths</h3>
+            <div class="mono-block" id="cm-hashes"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: EPISODE LIVE / REPLAY THEATER ==================== -->
+  <div class="modal-backdrop" id="run-modal" hidden>
+    <div class="modal-dialog modal-xxl" role="dialog" aria-modal="true" aria-labelledby="rm-title">
+      <div class="modal-header">
+        <div>
+          <div class="rm-badges" id="rm-badges"></div>
+          <h2 id="rm-title">—</h2>
+          <p class="rm-sub" id="rm-sub">—</p>
+        </div>
+        <div class="rm-head-actions">
+          <label class="chip-toggle"><input type="checkbox" id="rm-follow" checked><span>Follow Latest</span></label>
+          <button class="btn btn-sm btn-ghost" id="rm-pin-btn" type="button">Pin to Wall</button>
+          <button class="icon-close" id="rm-close" type="button" aria-label="Close modal">✕</button>
+        </div>
+      </div>
+
+      <div class="modal-body rm-layout">
+        <div class="rm-left">
+          <div class="rm-cameras">
+            <figure class="cam-box">
+              <figcaption>HEAD CAMERA <span id="rm-head-tag"></span></figcaption>
+              <img id="rm-head" alt="Head camera">
+              <div class="cam-empty" id="rm-head-empty" hidden>Awaiting initial frame…</div>
+            </figure>
+            <figure class="cam-box">
+              <figcaption>WRIST CAMERA <span id="rm-wrist-tag"></span></figcaption>
+              <img id="rm-wrist" alt="Wrist camera">
+              <div class="cam-empty" id="rm-wrist-empty" hidden>No wrist frame on this turn</div>
+            </figure>
+          </div>
+
+          <div class="rm-timeline">
+            <button class="btn btn-sm btn-glow" id="rm-play" type="button">▶ Play</button>
+            <button class="btn btn-sm btn-ghost" id="rm-prev" type="button" aria-label="Previous turn">◀</button>
+            <input type="range" id="rm-slider" min="0" max="0" value="0" aria-label="Episode turn timeline">
+            <button class="btn btn-sm btn-ghost" id="rm-next" type="button" aria-label="Next turn">▶</button>
+            <span class="mono" id="rm-step-label">0 / 0</span>
+            <select id="rm-speed" class="select-input compact" aria-label="Playback speed">
+              <option value="2200">0.5×</option>
+              <option value="1200" selected>1×</option>
+              <option value="600">2×</option>
+            </select>
+          </div>
+
+          <div class="rm-stages-bar" id="rm-stages-bar" hidden></div>
+          <div class="rm-v2-metrics" id="rm-v2-metrics" hidden></div>
+          <div class="rm-scorecard" id="rm-scorecard"></div>
+        </div>
+
+        <div class="rm-right">
+          <div class="rm-panel" id="rm-plan-panel" hidden>
+            <h3>H1 Stage Plan</h3>
+            <ol class="plan-list" id="rm-plan-list"></ol>
+          </div>
+
+          <div class="rm-panel">
+            <div class="rm-panel-head">
+              <h3 id="rm-turn-title">Turn —</h3>
+              <div class="token-pills" id="rm-turn-tokens"></div>
+            </div>
+            <details id="rm-reasoning-box" hidden>
+              <summary>Expand Model Reasoning Trace</summary>
+              <pre class="code-box reasoning-box" id="rm-reasoning"></pre>
+            </details>
+            <div class="sub-label">Model Reply / Submitted Python Script</div>
+            <pre class="code-box" id="rm-code">—</pre>
+            <div class="sub-label">Sandbox Execution Log (stdout / stderr)</div>
+            <pre class="code-box log-box" id="rm-log">—</pre>
+            <details id="rm-service-box" hidden>
+              <summary>Host Service Log Tail</summary>
+              <pre class="code-box service-box" id="rm-service-log"></pre>
+            </details>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: COMMAND PALETTE (⌘K) ==================== -->
+  <div class="modal-backdrop" id="cmd-modal" hidden>
+    <div class="cmd-dialog" role="dialog" aria-modal="true" aria-label="Quick search command palette">
+      <div class="cmd-input-row">
+        <span class="cmd-icon">⌕</span>
+        <input type="search" id="cmd-input" placeholder="Jump to task (B203, D102, Lighthouse…), studio reel, or eval run…" autocomplete="off">
+        <kbd>ESC</kbd>
+      </div>
+      <div class="cmd-results" id="cmd-results"></div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 4: IMAGE / PAPER FIGURE LIGHTBOX ==================== -->
+  <div class="modal-backdrop" id="lightbox-modal" hidden>
+    <div class="modal-dialog modal-xl" role="dialog" aria-modal="true" aria-labelledby="lbx-title">
+      <div class="modal-header">
+        <div>
+          <span class="sec-kicker">HIGH-RESOLUTION REFERENCE</span>
+          <h2 id="lbx-title">Figure Preview</h2>
+        </div>
+        <button class="icon-close" id="lbx-close" type="button" aria-label="Close lightbox">✕</button>
+      </div>
+      <div class="modal-body lbx-body">
+        <img id="lbx-img" alt="High resolution figure">
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+  <script>window.CODEBRICK_STATIC_MODE = true;</script>
+  <script src="./blueprint3d.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
