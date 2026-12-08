@@ -350,7 +350,7 @@
       if ($("hero-provenance")) {
         const isV4 = Boolean(heroLoop?.v4_ready || String(flagship?.id || "").includes("v4"));
         $("hero-provenance").className = "prov-pill " + (isV4 ? "prov-model" : "prov-replay");
-        $("hero-provenance").textContent = isV4 ? "FULL FILM · RTX PATHTRACED" : "FULL FLAGSHIP FILM";
+        $("hero-provenance").textContent = isV4 ? "FULL FILM · 1080P" : "FULL FILM";
       }
     }
 
