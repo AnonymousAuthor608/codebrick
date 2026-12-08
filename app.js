@@ -332,21 +332,25 @@
     if ($("tab-case-count") && f.total_cases) $("tab-case-count").textContent = f.total_cases;
     updateLiveBadges(lc);
 
-    // 1. Hero Lightweight Loop Video + Poster (never double-downloads 51.7 MB flagship!)
+    // 1. Hero Full Flagship Film (faststart streaming + native controls + subtitles + chapters)
     const heroLoop = data.hero_loop;
     const flagship = data.flagship_video || data.hero_reel || (data.demos || [])[0];
     const hv = $("hero-ambient-video");
-    if (hv && (heroLoop?.video_url || flagship?.url)) {
-      const src = heroLoop?.video_url || heroLoop?.url || flagship?.url;
+    if (hv && (flagship?.url || heroLoop?.video_url)) {
+      const src = flagship?.url || heroLoop?.video_url || heroLoop?.url;
       if (heroLoop?.poster_url) hv.poster = heroLoop.poster_url;
-      if (hv.getAttribute("src") !== src) hv.src = src;
+      if (hv.getAttribute("src") !== src) {
+        hv.src = src;
+        attachSubtitleTrack(hv, flagship?.vtt_url);
+      }
+      bindVideoChapters(hv, $("hero-chapters"), $("hero-chapters-wrap"), flagship?.chapters || []);
       if ($("hero-video-label")) {
-        $("hero-video-label").textContent = heroLoop?.title || "Codebrick RTX Studio Preview · 1080p";
+        $("hero-video-label").textContent = flagship?.title || "Codebrick Official Demo · 1080p RTX";
       }
       if ($("hero-provenance")) {
-        const isV4 = Boolean(heroLoop?.v4_ready);
+        const isV4 = Boolean(heroLoop?.v4_ready || String(flagship?.id || "").includes("v4"));
         $("hero-provenance").className = "prov-pill " + (isV4 ? "prov-model" : "prov-replay");
-        $("hero-provenance").textContent = isV4 ? "DEMO V4 · RTX PATHTRACED" : "ENGINEERING REPLAY";
+        $("hero-provenance").textContent = isV4 ? "FULL FILM · RTX PATHTRACED" : "FULL FLAGSHIP FILM";
       }
     }
 
@@ -2109,22 +2113,52 @@
     if ($("brand-home")) $("brand-home").onclick = () => switchTab("overview");
     document.querySelectorAll("[data-jump]").forEach((b) => { b.onclick = () => switchTab(b.dataset.jump); });
 
+    const syncHeroMuteBtn = () => {
+      const v = $("hero-ambient-video");
+      const btn = $("hero-mute-btn");
+      if (!v || !btn) return;
+      btn.textContent = v.muted ? "🔇 Unmute" : "🔊 Audio On";
+    };
     const scrollToFlagship = () => {
+      $("hero-ambient-video")?.pause();
       if (state.allTheaterReels.length) selectTheaterReelById(state.allTheaterReels[0].id, true);
       $("video-theater")?.scrollIntoView({ behavior: "smooth" });
     };
-    if ($("btn-hero-watch")) $("btn-hero-watch").onclick = scrollToFlagship;
+    if ($("btn-hero-watch")) {
+      $("btn-hero-watch").onclick = () => {
+        const v = $("hero-ambient-video");
+        if (!v) return scrollToFlagship();
+        $("demo-player")?.pause();
+        v.muted = false;
+        v.currentTime = 0;
+        v.play?.().catch(() => {});
+        syncHeroMuteBtn();
+        v.scrollIntoView({ behavior: "smooth", block: "center" });
+      };
+    }
     if ($("btn-hero-theater-jump")) $("btn-hero-theater-jump").onclick = scrollToFlagship;
     if ($("btn-jump-theater-reels")) {
       $("btn-jump-theater-reels").onclick = () => $("video-theater")?.scrollIntoView({ behavior: "smooth" });
     }
 
+    if ($("hero-ambient-video")) {
+      const hv = $("hero-ambient-video");
+      hv.addEventListener("volumechange", syncHeroMuteBtn);
+      hv.addEventListener("play", () => { if (!hv.muted) $("demo-player")?.pause(); });
+    }
+    if ($("demo-player")) {
+      $("demo-player").addEventListener("play", () => $("hero-ambient-video")?.pause());
+    }
     if ($("hero-mute-btn")) {
       $("hero-mute-btn").onclick = () => {
         const v = $("hero-ambient-video");
         if (!v) return;
         v.muted = !v.muted;
-        $("hero-mute-btn").textContent = v.muted ? "🔇 Muted" : "🔊 Audio On";
+        if (!v.muted) {
+          $("demo-player")?.pause();
+          v.play?.().catch(() => {});
+        }
+        syncHeroMuteBtn();
       };
     }
 

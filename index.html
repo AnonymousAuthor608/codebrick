@@ -87,23 +87,26 @@
               <div class="cinema-chrome">
                 <div class="chrome-left">
                   <div class="chrome-dots" aria-hidden="true"><i></i><i></i><i></i></div>
-                  <span class="mono cinema-filename" id="hero-video-label">RTX Studio Preview · 1080p</span>
+                  <span class="mono cinema-filename" id="hero-video-label">Codebrick Official Demo · 1080p RTX</span>
                 </div>
                 <div class="chrome-right">
-                  <span class="prov-pill prov-replay" id="hero-provenance">ENGINEERING REPLAY</span>
-                  <button class="chrome-btn" id="hero-mute-btn" type="button">🔇 Muted</button>
+                  <span class="prov-pill prov-model" id="hero-provenance">FULL FLAGSHIP FILM</span>
+                  <button class="chrome-btn" id="hero-mute-btn" type="button">🔇 Unmute</button>
                 </div>
               </div>
               <div class="cinema-video-wrap">
-                <video id="hero-ambient-video" autoplay muted loop playsinline preload="metadata"></video>
-                <div class="cinema-glass-overlay">
-                  <div class="cinema-overlay-chips">
-                    <span class="hud-chip">2–106 pcs · 14-Color ABS</span>
-                    <span class="hud-chip">Native Stud Physics</span>
-                    <span class="hud-chip">384/384 Zero Drift</span>
-                  </div>
-                  <button class="btn btn-xs btn-glass" id="btn-hero-theater-jump" type="button">Full Film &amp; Chapters ↗</button>
+                <video id="hero-ambient-video" controls autoplay muted loop playsinline preload="metadata" crossorigin="anonymous"></video>
+              </div>
+              <div class="cinema-chapters-strip" id="hero-chapters-wrap" hidden>
+                <div class="chapter-pills" id="hero-chapters" aria-label="Flagship film chapters"></div>
+              </div>
+              <div class="cinema-glass-overlay">
+                <div class="cinema-overlay-chips">
+                  <span class="hud-chip">2–106 pcs · 14-Color ABS</span>
+                  <span class="hud-chip">Native Stud Physics</span>
+                  <span class="hud-chip">384/384 Zero Drift</span>
                 </div>
+                <button class="btn btn-xs btn-glass" id="btn-hero-theater-jump" type="button">More Reels ↗</button>
               </div>
             </div>
           </div>

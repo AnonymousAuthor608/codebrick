@@ -656,22 +656,31 @@ html, body {
   object-fit: cover;
   background: #04070b;
 }
+.cinema-chapters-strip {
+  padding: 9px 12px;
+  background: #090e16;
+  border-top: 1px solid var(--line);
+}
+.cinema-chapters-strip .chapter-pills {
+  display: flex;
+  gap: 6px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.cinema-chapters-strip .chapter-pills::-webkit-scrollbar { display: none; }
+.cinema-chapters-strip .chapter-pill { flex-shrink: 0; font-size: 11px; padding: 4px 9px; }
+
 .cinema-glass-overlay {
-  position: absolute;
-  left: 14px;
-  right: 14px;
-  bottom: 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-  padding: 9px 12px;
-  border-radius: 12px;
-  background: rgba(15, 20, 26, 0.76);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  padding: 10px 14px;
+  background: #0b1018;
+  border-top: 1px solid var(--line);
 }
 .cinema-overlay-chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .hud-chip {
