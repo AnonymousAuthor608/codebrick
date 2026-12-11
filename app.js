@@ -30,12 +30,26 @@
     cases: [],
     filteredCases: [],
     caseLimit: 60,
-    caseFilters: { dataset: "freeze-v1", cat: "ALL", split: "ALL", tier: "ALL", sort: "id", q: "", color14: false, dualbatch: false, dualarm: false, plates: false },
+    caseFilters: {
+      dataset: "freeze-v1",
+      cat: "ALL",
+      split: "ALL",
+      tier: "ALL",
+      sort: "id",
+      q: "",
+      visual: "render",
+      evaluated: false,
+      passed: false,
+      color14: false,
+      dualbatch: false,
+      dualarm: false,
+      plates: false,
+    },
     runs: [],
     runFilters: { q: "", batch: "ALL", model: "ALL", state: "ALL", cat: "ALL" },
     pinnedRunIds: new Set(JSON.parse(localStorage.getItem("codebrick_pins") || "[]")),
     wallCols: "auto",
-    lbPanel: "freeze_v1",
+    lbPanel: "codebrick_rua_efe",
     reelCategory: "ALL",
     allTheaterReels: [],
     activeReelId: null,
@@ -55,6 +69,9 @@
     heroBpIdx: 0,
     heroBpConnCache: new Map(),
     caseBpViewer: null,
+    caseSplitBpViewer: null,
+    cmTrackVPage: 0,
+    cmSplitShowBp: false,
   };
 
   function toast(msg) {
@@ -83,7 +100,7 @@
     if (clean === "/api/live/run") {
       const qs = String(url || "").split("?")[1] || "";
       const id = new URLSearchParams(qs).get("id") || "";
-      const hit = state.runs.find((r) => r.id === id);
+      const hit = state.runs.find((r) => r.id === id) || (state.openCase?.runs || []).find((r) => r.id === id);
       if (hit?.static_detail_url) return hit.static_detail_url;
       return `./data/live/run/${encodeURIComponent(id)}.json`;
     }
@@ -461,8 +478,11 @@
       });
     }
 
-    // 5. Multi-Embodiment & Functional Design 3-Card Hover-to-Play Strip
-    renderEmbodimentStrip(data.curated_reels || [], f);
+    // 5. Multi-Embodiment 4-Card Hover-to-Play Strip (4 columns on desktop)
+    renderEmbodimentStrip(data.curated_reels || [], f, data.platform_upgrades || null);
+
+    // 5B. Cross-Embodiment Funnel & Closed-Loop VLA Data Engine
+    renderPlatformUpgrades(data.platform_upgrades || null);
 
     // 6. Interactive 3-Way D-Class Blind Repair Diagnostics
     initRepairComparison(data.repair_pairs || []);
@@ -486,7 +506,7 @@
       const seals = [
         ["Held-Out Seal", f.heldout_seal_sha256],
         ["Packet Registry", f.packet_registry_sha256],
-        ["Core Subset Seal", l.lite_v0_seal_sha256],
+        ["Codebrick Lite Seal", l.lite_v0_seal_sha256],
       ];
       $("seal-bar").innerHTML =
         `<span class="mono" style="font-size:11px;font-weight:700;letter-spacing:0.06em;color:var(--dim)">SHA-256 INTEGRITY SEALS (CLICK TO COPY)</span>` +
@@ -689,36 +709,52 @@
     selectBp(state.heroBpIdx, true, true);
   }
 
-  /* ==================== 5. MULTI-EMBODIMENT 3-CARD STRIP ==================== */
-  function renderEmbodimentStrip(reels, freeze) {
+  /* ==================== 5. MULTI-EMBODIMENT 4-CARD STRIP (4-IN-A-ROW) ==================== */
+  function renderEmbodimentStrip(reels, freeze, upgrades) {
     const grid = $("embodiment-grid");
     if (!grid) return;
     const byId = Object.fromEntries((reels || []).map((r) => [r.id, r]));
+    const funnelMap = Object.fromEntries(((upgrades && upgrades.embodiment_funnel) || []).map((x) => [x.id, x]));
+    const hw = (upgrades && upgrades.hardware_validation) || {};
+    const tpg = (upgrades && upgrades.bimanual_tpg) || {};
+
+    const fPanda = funnelMap.panda_single_v1 || {};
+    const fDual = funnelMap.dual_panda_v1 || {};
+    const fR1 = funnelMap.r1lite_dual_v1 || {};
+    const fSo = funnelMap.so101_single_v1 || {};
 
     const cards = [
       {
-        reel: byId.reel_scale_color14 || byId.reel_cross_panda || reels[0],
-        kicker: "7-DOF FORCE-GUARDED ARM",
-        title: "Single Franka Panda · Up to 106 pcs",
-        desc: "Continuous 20 Hz Cartesian IK with 80 N contact guard across 376 single-arm tasks and 15 dual-batch tray-replenishment flagships.",
-        statLeft: `${freeze.dual_batch_count || 15} Dual-Batch Tasks`,
-        statRight: "2–106 pcs · 14-Color",
+        reel: byId.reel_action_b101 || byId.reel_scale_color14 || reels[0],
+        kicker: "7-DOF SINGLE-ARM",
+        title: "Franka Panda",
+        desc: "Primary precision benchmark executing 2–106 pc builds, 3.2 mm thin plates, and dual-batch replenishment under 80 N force guard.",
+        statLeft: `${fPanda.feasible_rate_pct ?? 56.3}% Coverage`,
+        statRight: "2–106 pcs · 0.000 mm Drift",
       },
       {
         reel: byId.reel_blind_repair || byId.reel_cross_panda || reels[1],
-        kicker: "SYNCHRONIZED DUAL-ARM",
-        title: "Dual Panda Cooperative Repair",
-        desc: "Concurrent two-arm trajectories executing non-crossing grasp, obstacle extraction, and stabilized top-press with zero protected breaks.",
-        statLeft: `${freeze.dual_panda_count || 8} Paired D-Cases`,
-        statRight: "Dual-Arm Contact",
+        kicker: "OPPOSED DUAL-ARM",
+        title: "Dual Franka Panda",
+        desc: "Synchronized bimanual workspace partitioning, active lean-in hold stabilization, and non-crossing TPG repair planning.",
+        statLeft: `${fDual.feasible_rate_pct ?? 59.3}% Coverage`,
+        statRight: `TPG ${tpg.strict_pass_count ?? 6}/${tpg.count ?? 10} Strict Pass`,
       },
       {
-        reel: byId.reel_cross_so101 || byId.reel_model_design_skylight || reels[2],
-        kicker: "CROSS-ROBOT & MODEL DESIGN",
-        title: "SO-101 6-DoF Arm & Skylight Synthesis",
-        desc: "Zero-change public RGB-D interface transferring directly to an open-source 6-DoF desktop arm and model-authored functional structures.",
-        statLeft: "Franka ↔ SO-101",
-        statRight: "Design → Build",
+        reel: byId.reel_cross_r1lite || byId.reel_cross_panda || reels[2] || reels[0],
+        kicker: "DUAL 6-DOF HUMANOID",
+        title: "Galaxea R1 Lite",
+        desc: "Locked ergonomic torso with dual A1X arms and 80 mm symmetrical jaws, unlocking the widest task geometry coverage.",
+        statLeft: `${fR1.feasible_rate_pct ?? 73.4}% Coverage`,
+        statRight: `${(hw.r1lite && hw.r1lite.strict_pass) ?? 3}/${(hw.r1lite && hw.r1lite.total) ?? 3} Closed-Loop Pass`,
+      },
+      {
+        reel: byId.reel_cross_so101 || byId.reel_model_design_skylight || reels[3] || reels[0],
+        kicker: "OPEN-SOURCE 5-DOF",
+        title: "SO-101 Desktop Arm",
+        desc: "Zero-change public RGB-D interface calibrated and transferred directly onto a low-cost open-source tabletop manipulator.",
+        statLeft: `${fSo.feasible_rate_pct ?? 5.7}% Near-Field`,
+        statRight: `${(hw.so101 && hw.so101.strict_pass) ?? 1}/${(hw.so101 && hw.so101.total) ?? 1} RUA + Bench 7/7`,
       },
     ];
 
@@ -753,9 +789,30 @@
       })
       .join("");
 
+    const isTouch = window.matchMedia?.("(hover: none)").matches;
+    const touchObs = isTouch && "IntersectionObserver" in window
+      ? new IntersectionObserver(
+          (entries) => {
+            entries.forEach((en) => {
+              const v = en.target.querySelector("video");
+              if (!v) return;
+              if (en.isIntersecting) {
+                en.target.classList.add("is-playing");
+                v.play?.().catch(() => {});
+              } else {
+                en.target.classList.remove("is-playing");
+                v.pause?.();
+              }
+            });
+          },
+          { threshold: 0.45 }
+        )
+      : null;
+
     grid.querySelectorAll(".emb-card").forEach((card) => {
       const vid = card.querySelector("video");
       if (!vid) return;
+      if (touchObs) touchObs.observe(card);
       card.addEventListener("mouseenter", () => {
         card.classList.add("is-playing");
         vid.play?.().catch(() => {});
@@ -772,6 +829,143 @@
         }
       });
     });
+  }
+
+  /* ==================== 5B. CROSS-EMBODIMENT FUNNEL & VLA DATA ENGINE ==================== */
+  function renderPlatformUpgrades(upgrades) {
+    const sec = $("platform-upgrades-section");
+    if (!sec) return;
+    if (!upgrades) {
+      sec.hidden = true;
+      return;
+    }
+    sec.hidden = false;
+
+    const funnelEl = $("embodiment-funnel-bars");
+    const tpgEl = $("bimanual-tpg-strip");
+    const badgeEl = $("bimanual-badge");
+    const tpg = upgrades.bimanual_tpg || {};
+    const hw = upgrades.hardware_validation || {};
+
+    if (badgeEl) {
+      badgeEl.textContent = `TPG ${tpg.strict_pass_count ?? 6}/${tpg.count ?? 10} · R1 LITE ${(hw.r1lite && hw.r1lite.strict_pass) ?? 3}/${(hw.r1lite && hw.r1lite.total) ?? 3} · SO-101 ${(hw.so101 && hw.so101.strict_pass) ?? 1}/${(hw.so101 && hw.so101.total) ?? 1}`;
+    }
+
+    const colors = {
+      r1lite_dual_v1: "var(--teal)",
+      dual_panda_v1: "var(--sky)",
+      panda_single_v1: "#a78bfa",
+      so101_single_v1: "var(--amber)",
+    };
+
+    if (funnelEl && Array.isArray(upgrades.embodiment_funnel)) {
+      funnelEl.innerHTML = upgrades.embodiment_funnel
+        .map((r) => {
+          const total = Math.max(1, Number(r.pool_total || 263));
+          const staticPct = Math.min(100, (Number(r.static_pass || 0) / total) * 100);
+          const feasPct = Math.min(100, (Number(r.feasible_count || 0) / total) * 100);
+          const col = colors[r.id] || "var(--teal)";
+          return `
+          <div class="funnel-row">
+            <div class="funnel-row-top">
+              <strong>${esc(r.name)} <span style="font-weight:500;color:var(--dim)">(${esc(r.spec)})</span></strong>
+              <span class="mono"><strong style="color:${col}">${r.feasible_rate_pct}%</strong> · ${r.total_feasible}/${r.total_screened} total screened</span>
+            </div>
+            <div class="funnel-track" title="Static envelope ${r.static_pass}/${total} -> Order feasible ${r.feasible_count}/${total}">
+              <div class="funnel-bar-static" style="width:${staticPct.toFixed(1)}%"></div>
+              <div class="funnel-bar-feasible" style="width:${feasPct.toFixed(1)}%;background:${col}"></div>
+            </div>
+          </div>`;
+        })
+        .join("");
+    }
+
+    if (tpgEl) {
+      tpgEl.innerHTML = `
+        <div class="tpg-stat">
+          <small>Dual-Arm TPG Planner</small>
+          <strong>${tpg.strict_pass_count ?? 6} / ${tpg.count ?? 10} Strict</strong>
+          <span>Repair ${tpg.d_repair_passed ?? 5}/${tpg.d_repair_total ?? 8} · Full ${tpg.b_assembly_passed ?? 1}/${tpg.b_assembly_total ?? 2}</span>
+        </div>
+        <div class="tpg-stat">
+          <small>Galaxea R1 Lite Calib</small>
+          <strong>${(hw.r1lite && hw.r1lite.strict_pass) ?? 3} / ${(hw.r1lite && hw.r1lite.total) ?? 3} Closed-Loop</strong>
+          <span>${(hw.r1lite && hw.r1lite.tcp_residual_mm) ?? 0.747} mm TCP Residual</span>
+        </div>
+        <div class="tpg-stat">
+          <small>SO-101 Calib &amp; Transfer</small>
+          <strong>${(hw.so101 && hw.so101.strict_pass) ?? 1} / ${(hw.so101 && hw.so101.total) ?? 1} RUA Pass</strong>
+          <span>${(hw.so101 && hw.so101.slip_mm) ?? 0.191} mm Grasp Slip</span>
+        </div>`;
+    }
+
+    const vlaEl = $("vla-engine-grid");
+    const psnrBadge = $("vla-psnr-badge");
+    const comp = upgrades.compiler || {};
+    const dg = upgrades.datagen || {};
+    if (psnrBadge) {
+      psnrBadge.textContent = `${Number(dg.psnr_mean_db || 43.99).toFixed(2)} dB PSNR · LEROBOT`;
+    }
+    if (vlaEl) {
+      const framesK = dg.total_20hz_frames ? `${Math.round(dg.total_20hz_frames / 1000)}k+` : "300k+";
+      const srcPills = Object.entries(comp.sources || {})
+        .map(([k, v]) => `<span class="f-chip"><strong>${v.qualified}/${v.evaluated}</strong> ${esc(k)}</span>`)
+        .join("");
+      vlaEl.innerHTML = `
+        <div class="vla-stats-col">
+          <div class="vla-kpi-grid">
+            <div class="vla-kpi">
+              <small>External Mothers Qualified</small>
+              <strong>${comp.mothers_qualified ?? 53} / ${comp.mothers_evaluated ?? 96}</strong>
+              <span>${comp.thin_plate_mothers ?? 12} Thin-Plate · 100% Clearing</span>
+            </div>
+            <div class="vla-kpi">
+              <small>Closed-Loop Teacher Yield</small>
+              <strong>${dg.pilot_baseline_pct ?? 22.2}% → ${dg.pilot_improved_pct ?? 88.9}%</strong>
+              <span>${dg.admitted_episodes ?? 101} Admitted Scale Rollouts</span>
+            </div>
+            <div class="vla-kpi">
+              <small>Dense 20 Hz Captures</small>
+              <strong>${framesK} Frames</strong>
+              <span>${dg.chaos_recovered ?? 24} Chaos Self-Recoveries</span>
+            </div>
+            <div class="vla-kpi">
+              <small>Offline Visual Rerender</small>
+              <strong>${Number(dg.psnr_mean_db || 43.99).toFixed(2)} dB</strong>
+              <span>Min ${Number(dg.psnr_min_db || 40.89).toFixed(2)} dB · LeRobot Export</span>
+            </div>
+          </div>
+          <div class="compiler-sources">${srcPills}</div>
+        </div>
+        <div class="vla-video-card" id="vla-inline-video-card" title="Hover to play · Click to open in Video Theater">
+          ${
+            dg.vla_showcase_video_url
+              ? `<video muted loop playsinline preload="metadata" ${dg.vla_showcase_poster_url ? `poster="${esc(dg.vla_showcase_poster_url)}"` : ""} src="${esc(dg.vla_showcase_video_url)}"></video>`
+              : ""
+          }
+          <div class="vla-video-cap">
+            <span><strong>4-Way Domain Randomization</strong> · Same 20 Hz Trajectory</span>
+            <span class="mono" style="color:var(--teal-bright)">▶ HOVER / OPEN</span>
+          </div>
+        </div>`;
+
+      const vcard = $("vla-inline-video-card");
+      const vvid = vcard?.querySelector("video");
+      if (vcard && vvid) {
+        if (window.matchMedia?.("(hover: none)").matches && "IntersectionObserver" in window) {
+          new IntersectionObserver(
+            (entries) => entries.forEach((en) => (en.isIntersecting ? vvid.play?.().catch(() => {}) : vvid.pause?.())),
+            { threshold: 0.45 }
+          ).observe(vcard);
+        }
+        vcard.addEventListener("mouseenter", () => vvid.play?.().catch(() => {}));
+        vcard.addEventListener("mouseleave", () => vvid.pause?.());
+        vcard.addEventListener("click", () => {
+          selectTheaterReelById("reel_vla_rerender", true);
+          $("video-theater")?.scrollIntoView({ behavior: "smooth" });
+        });
+      }
+    }
   }
 
   /* ==================== 6. 3-WAY D-CLASS BLIND REPAIR DIAGNOSTICS ==================== */
@@ -806,7 +1000,7 @@
       }
 
       if ($("ba-label-left")) {
-        $("ba-label-left").textContent = heatmapOn ? "FAULT · T3 DIFF HEATMAP" : "FAULT · BEFORE REPAIR";
+        $("ba-label-left").textContent = heatmapOn ? "FAULT · PIXEL-DIFF HEATMAP" : "FAULT · BEFORE REPAIR";
       }
       if ($("ba-label-right")) {
         $("ba-label-right").textContent = state.repairMode === "repaired" ? "REPAIRED · AFTER REPAIR" : "HEALTHY · ZERO-TOUCH";
@@ -815,7 +1009,7 @@
       const cams = p.public_visibility?.cameras;
       const visLine = cams
         ? `Head depth Δ: ${cams.head?.depth_changed_pixels ?? "—"} px · Wrist depth Δ: ${cams.wrist?.depth_changed_pixels ?? "—"} px`
-        : "Dual-camera T3 public visibility verified";
+        : "Dual-camera public visibility verified";
 
       if ($("pair-telemetry")) {
         $("pair-telemetry").innerHTML = `
@@ -826,7 +1020,7 @@
           <div style="margin-top:4px">Mechanism: ${esc(p.mechanism || "repair")} · ${p.dual_panda ? "Dual Franka Panda" : "Single Franka Panda"} · ${p.pieces} active bricks</div>
           <div style="color:var(--teal-bright);margin-top:2px">${visLine}</div>
           <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
-            <button type="button" class="btn btn-sm btn-ghost" data-pair-open="${esc(p.case)}">Inspect 3D Blueprint &amp; T3 Heatmaps →</button>
+            <button type="button" class="btn btn-sm btn-ghost" data-pair-open="${esc(p.case)}">Inspect 3D Blueprint &amp; Diff Heatmaps →</button>
           </div>
         `;
         const openBtn = $("pair-telemetry").querySelector("[data-pair-open]");
@@ -1203,8 +1397,14 @@
     };
 
     if (catBar) {
+      const fmtCat = (c) =>
+        c === "ALL"
+          ? "All Reels"
+          : c === "Cross-Embodiment (Panda vs SO-101)"
+          ? "Cross-Embodiment (4 Robots)"
+          : c;
       catBar.innerHTML = cats
-        .map((c) => `<button type="button" class="reel-cat-btn${c === state.reelCategory ? " active" : ""}" data-cat="${esc(c)}">${c === "ALL" ? "All Reels" : esc(c)}</button>`)
+        .map((c) => `<button type="button" class="reel-cat-btn${c === state.reelCategory ? " active" : ""}" data-cat="${esc(c)}">${esc(fmtCat(c))}</button>`)
         .join("");
       catBar.querySelectorAll(".reel-cat-btn").forEach((b) => {
         b.onclick = () => {
@@ -1222,11 +1422,102 @@
   }
 
   /* ==================== 10. PANEL-GROUPED MODEL LEADERBOARD & BATCHES ==================== */
+  let ruaSnapIdx = 0;
+  function renderRua5AxisStrip() {
+    const el = $("rua-5axis-strip");
+    if (!el || !state.boot) return;
+    const snaps = (state.boot.rua_5axis_snapshots || []).filter((s) => s?.leaderboard_5axis);
+    const snap = snaps[ruaSnapIdx] || state.boot.rua_5axis;
+    const show = Boolean(snap?.leaderboard_5axis && (state.lbPanel === "codebrick_rua_efe" || state.lbPanel === "all"));
+    el.hidden = !show;
+    if (!show) return;
+
+    const l5 = snap.leaderboard_5axis || {};
+    const ax1 = l5.task_discovery_restraint || {};
+    const ax2 = l5.visual_spatial || {};
+    const ax4 = l5.physical_risk_safety || {};
+    const ax5 = l5.recovery_and_efficiency || {};
+    const dc = ax5.delta_code;
+    const dcStr = dc == null ? "—" : `${dc >= 0 ? "+" : ""}${(dc * 100).toFixed(1)}%`;
+    const comp = snap.conditions_completed ?? "—";
+    const tot = snap.conditions_total ?? "—";
+
+    const snapButtons = snaps.length > 1
+      ? `<div class="rua-snap-tabs">${snaps
+          .map((s, idx) => `<button type="button" class="btn btn-xs ${idx === ruaSnapIdx ? "btn-glow" : "btn-ghost"}" data-rua-snap="${idx}">${esc(s.display_title || `Suite ${idx + 1}`)}</button>`)
+          .join("")}</div>`
+      : "";
+
+    el.innerHTML = `
+      <div class="rua-5axis-head">
+        <div>
+          <span class="badge badge-emerald">CODEBRICK-RUA / EFE · 5-AXIS SUMMARY</span>
+          <strong style="margin-left:8px;color:var(--ink)">${esc(snap.display_title || "Closed-Loop Benchmark Suite")}</strong>
+          <span class="mono" style="margin-left:8px;font-size:11px;color:var(--muted)">${comp}/${tot} episodes · DeepSeek-V4.1-Flash</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          ${snapButtons}
+          <button type="button" class="btn btn-xs btn-ghost" id="btn-jump-evaluated-cases">Filter Evaluated Cases →</button>
+        </div>
+      </div>
+      <div class="rua-5axis-grid">
+        <div class="axis-kpi">
+          <small>Δ_code (EFE − Pure)</small>
+          <strong style="color:var(--teal-bright)">${esc(dcStr)}</strong>
+          <span>${ax5.delta_code_detail ? `${ax5.delta_code_detail.shared_case_count} shared cases` : "Code-REPL gain"}</span>
+        </div>
+        <div class="axis-kpi">
+          <small>Healthy Zero-Touch</small>
+          <strong style="color:#4ade80">${fmtPct(ax1.healthy_zero_touch_restraint_rate)}</strong>
+          <span>Cat-D restraint (${ax1.d_paired_count ?? 0} pairs)</span>
+        </div>
+        <div class="axis-kpi">
+          <small>Stud Recall / Geom IoU</small>
+          <strong>${fmtPct(ax2.avg_stud_recall)} · ${fmtPct(ax2.avg_geometry_iou)}</strong>
+          <span>VDR done: ${fmtPct(ax2.vdr_declared_done_rate)}</span>
+        </div>
+        <div class="axis-kpi">
+          <small>C-Class Preservation</small>
+          <strong style="color:#4ade80">${fmtPct(ax1.c_protected_edge_preservation_rate)}</strong>
+          <span>Policy clean: ${fmtPct(ax4.policy_clean_rate)}</span>
+        </div>
+        <div class="axis-kpi">
+          <small>Avg Cost / Episode</small>
+          <strong>${ax5.cost_per_episode_usd != null ? `$${Number(ax5.cost_per_episode_usd).toFixed(3)}` : "—"}</strong>
+          <span>Self-recovery: ${fmtPct(ax5.mean_self_recovery_rate)}</span>
+        </div>
+      </div>
+    `;
+    el.querySelectorAll("[data-rua-snap]").forEach((btn) => {
+      btn.onclick = () => {
+        ruaSnapIdx = Number(btn.dataset.ruaSnap || 0);
+        renderRua5AxisStrip();
+      };
+    });
+    const jmp = $("btn-jump-evaluated-cases");
+    if (jmp) {
+      jmp.onclick = () => {
+        state.caseFilters.evaluated = true;
+        state.caseFilters.sort = "eval-desc";
+        if ($("flt-evaluated")) $("flt-evaluated").checked = true;
+        if ($("case-sort")) $("case-sort").value = "eval-desc";
+        switchTab("casebank");
+        if (state.cases.length) applyCaseFilters();
+      };
+    }
+  }
+
   function renderModelLeaderboard() {
     const tbody = $("model-leaderboard-tbody");
     if (!tbody || !state.boot) return;
 
     const byPanel = state.boot.model_leaderboard_by_panel || {};
+    if (state.lbPanel === "codebrick_rua_efe" && !(byPanel.codebrick_rua_efe || []).length && (byPanel.freeze_v1 || []).length) {
+      state.lbPanel = "freeze_v1";
+      $("lb-panel-switch")?.querySelectorAll(".seg-btn").forEach((x) => x.classList.toggle("active", x.dataset.panel === state.lbPanel));
+    }
+    renderRua5AxisStrip();
+
     let rows = [];
     if (state.lbPanel === "all") {
       rows = state.boot.model_leaderboard || [];
@@ -1243,16 +1534,21 @@
 
     tbody.innerHTML = rows
       .map((m, i) => {
+        const isRua = m.panel_group === "codebrick_rua_efe";
         const passPct = toPct(m.strict_pass_rate);
-        const posePct = toPct(m.mean_pose_rate);
-        const edgePct = toPct(m.mean_edge_rate);
+        const col4Val = isRua && m.mean_stud_recall != null ? m.mean_stud_recall : m.mean_pose_rate;
+        const col5Val = isRua && m.mean_geometry_iou != null ? m.mean_geometry_iou : m.mean_edge_rate;
+        const col4Pct = toPct(col4Val);
+        const col5Pct = toPct(col5Val);
         const batchesCount = Array.isArray(m.batches) ? m.batches.length : 0;
         const tokAvail = m.tokens_available !== false && (m.total_input_tokens > 0 || m.total_output_tokens > 0);
         const tokSub = tokAvail ? `${batchesCount} batch(es) · In ${fmtNum(m.total_input_tokens)} tok` : `${batchesCount} batch(es) · Proxy telemetry`;
+        const costPrefix = m.avg_cost_usd != null ? `<strong style="color:var(--teal-bright)">$${Number(m.avg_cost_usd).toFixed(3)}/ep</strong><div style="font-size:10.5px;color:var(--dim)">` : `<div>`;
         const tokCell = tokAvail
-          ? `${fmtNum(m.total_output_tokens)} / <span style="color:var(--dim)">${fmtNum(m.total_reasoning_tokens)}</span>`
+          ? `${costPrefix}${fmtNum(m.total_output_tokens)} / <span style="color:var(--dim)">${fmtNum(m.total_reasoning_tokens)}</span></div>`
           : `<span style="color:var(--dim)">N/A (proxy)</span>`;
-        const panelCls = m.panel_group === "freeze_v1" ? "badge-emerald" : "badge-dev";
+        const panelCls = isRua ? "badge-lite" : m.panel_group === "freeze_v1" ? "badge-emerald" : "badge-dev";
+        const modeBadge = m.mode ? ` <span class="badge ${m.mode === "rua-efe" ? "badge-emerald" : "badge-A"}">${esc(m.mode)}</span>` : "";
 
         return `
         <tr>
@@ -1260,12 +1556,12 @@
             <div style="display:flex;align-items:center">
               <span class="lb-rank">${i + 1}</span>
               <div>
-                <strong style="color:var(--ink)">${esc(m.model)}</strong>
+                <strong style="color:var(--ink)">${esc(m.model)}</strong>${modeBadge}
                 <div class="mono" style="font-size:11px;color:var(--dim)">${tokSub}</div>
               </div>
             </div>
           </td>
-          <td><span class="badge ${panelCls}">${esc(m.panel_label || m.panel_group || "Official")}</span></td>
+          <td><span class="badge ${panelCls}">${esc(m.panel_label || m.panel_group || "Freeze-v1")}</span></td>
           <td class="mono">
             ${m.runs_running > 0 ? `<span class="badge badge-running">${m.runs_running} LIVE</span> ` : ""}
             <strong style="color:var(--ink)">${m.runs_completed}</strong> / ${m.runs_total}
@@ -1279,14 +1575,14 @@
           </td>
           <td class="mono">
             <div class="lb-rate-cell">
-              <strong>${fmtPct(m.mean_pose_rate)}</strong>
-              <div class="lb-bar"><div class="lb-bar-fill sky" style="width:${posePct.toFixed(1)}%"></div></div>
+              <strong>${fmtPct(col4Val)}</strong>
+              <div class="lb-bar"><div class="lb-bar-fill sky" style="width:${col4Pct.toFixed(1)}%"></div></div>
             </div>
           </td>
           <td class="mono">
             <div class="lb-rate-cell">
-              <strong>${fmtPct(m.mean_edge_rate)}</strong>
-              <div class="lb-bar"><div class="lb-bar-fill" style="width:${edgePct.toFixed(1)}%"></div></div>
+              <strong>${fmtPct(col5Val)}</strong>
+              <div class="lb-bar"><div class="lb-bar-fill" style="width:${col5Pct.toFixed(1)}%"></div></div>
             </div>
           </td>
           <td class="mono">${tokCell}</td>
@@ -1307,27 +1603,31 @@
   function renderBatchesTable(batches) {
     const tbody = $("batches-tbody");
     if (!tbody) return;
-    if (!batches.length) {
-      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--dim);padding:24px">No evaluation batches found.</td></tr>`;
+    const publicBatches = (batches || []).filter(
+      (b) => (!b.is_diagnostic || b.conditions_running > 0) && (b.conditions_completed > 0 || b.conditions_running > 0)
+    );
+    if (!publicBatches.length) {
+      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--dim);padding:24px">No evaluation suites found.</td></tr>`;
       return;
     }
-    tbody.innerHTML = batches
+    tbody.innerHTML = publicBatches
       .map((b) => {
         const modes = Object.values(b.eval_summary?.by_mode || {});
         const meq = modes.length
           ? modes.map((m) => (m.mother_equal_weighted_pass_rate != null ? `${(m.mother_equal_weighted_pass_rate * 100).toFixed(1)}%` : "—")).join(" / ")
           : "—";
         const outTok = b.eval_summary?.costs?.total_output_tokens;
+        const protoLabel = b.eval_summary ? "Codebrick-RUA / EFE" : "Closed-Loop Policy";
         return `
         <tr>
-          <td><strong style="color:var(--ink)">${esc(b.name)}</strong><div class="mono" style="font-size:11px;color:var(--dim)">${esc(b.id)}</div></td>
-          <td><span class="badge badge-dev">${esc(b.panel || "custom")}</span> <span class="badge badge-${b.split === "heldout" ? "heldout" : "dev"}">${esc((b.split || "dev").toUpperCase())}</span></td>
+          <td><strong style="color:var(--ink)">${esc(b.display_name || b.name)}</strong><div style="font-size:11.5px;color:var(--dim)">${esc(b.display_subtitle || "")}</div></td>
+          <td><span class="badge badge-dev">${esc(protoLabel)}</span> <span class="badge badge-${b.split === "heldout" ? "heldout" : "dev"}">${esc((b.split || "dev").toUpperCase())}</span></td>
           <td class="mono">${esc(b.models.join(", ") || "Pending")}</td>
           <td class="mono">${b.conditions_running > 0 ? `<span class="badge badge-running">${b.conditions_running} LIVE</span> ` : ""}${b.conditions_completed} / ${b.conditions_registered}</td>
           <td class="mono"><strong style="color:var(--ink)">${b.conditions_passed}</strong> / ${b.conditions_completed}</td>
           <td class="mono">${meq}</td>
           <td class="mono">${outTok != null ? fmtNum(outTok) : "—"}</td>
-          <td><button class="btn btn-sm btn-ghost" data-open-batch="${esc(b.id)}">Open Live Wall</button></td>
+          <td><button class="btn btn-sm btn-ghost" data-open-batch="${esc(b.id)}">Open Replays</button></td>
         </tr>`;
       })
       .join("");
@@ -1355,19 +1655,37 @@
       if (f.cat !== "ALL" && c.category !== f.cat) return false;
       if (f.split !== "ALL" && c.split !== f.split) return false;
       if (f.tier !== "ALL" && c.tier !== f.tier) return false;
+      if (f.evaluated && !(c.eval_summary && c.eval_summary.run_count > 0)) return false;
+      if (f.passed && !(c.eval_summary && c.eval_summary.pass_count > 0)) return false;
       if (f.color14 && !c.is_color14) return false;
       if (f.dualbatch && !c.is_dual_batch) return false;
       if (f.dualarm && !c.dual_panda) return false;
       if (f.plates && !c.has_plates) return false;
       if (q) {
-        const hay = `${c.case} ${c.title} ${c.family} ${c.mother} ${c.mechanism || ""} ${c.color_theme} ${c.workcell_tray || ""} ${c.shape_cluster || ""}`.toLowerCase();
+        const hay = `${c.case} ${c.title} ${c.family} ${c.mother} ${c.mechanism || ""} ${c.d_subtrack || ""} ${c.color_theme} ${c.workcell_tray || ""} ${c.shape_cluster || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
 
     const numId = (s) => [s[0], parseInt(s.slice(1), 10) || 0];
-    if (f.sort === "id" || f.sort === "cat") {
+    if (f.sort === "eval-desc") {
+      list.sort((a, b) => {
+        const ea = a.eval_summary || {};
+        const eb = b.eval_summary || {};
+        const pa = (ea.pass_count || 0) > 0 ? 1 : 0;
+        const pb = (eb.pass_count || 0) > 0 ? 1 : 0;
+        if (pb !== pa) return pb - pa;
+        const ra = (ea.run_count || 0) > 0 ? 1 : 0;
+        const rb = (eb.run_count || 0) > 0 ? 1 : 0;
+        if (rb !== ra) return rb - ra;
+        const sa = ea.best_stud_recall ?? -1;
+        const sb = eb.best_stud_recall ?? -1;
+        if (sb !== sa) return sb - sa;
+        const [ca, na] = numId(a.case), [cb, nb] = numId(b.case);
+        return ca === cb ? na - nb : ca.localeCompare(cb);
+      });
+    } else if (f.sort === "id" || f.sort === "cat") {
       list.sort((a, b) => {
         const [ca, na] = numId(a.case), [cb, nb] = numId(b.case);
         return ca === cb ? na - nb : ca.localeCompare(cb);
@@ -1383,10 +1701,25 @@
     renderCaseGrid();
   }
 
+  function _formatModeMini(label, mObj) {
+    if (!mObj) return "";
+    const cls = mObj.state === "success" ? "ok" : mObj.state === "running" ? "live" : "fail";
+    const val =
+      mObj.state === "success"
+        ? "PASS"
+        : mObj.state === "running"
+        ? "LIVE"
+        : mObj.stud_recall != null
+        ? `${Math.round(mObj.stud_recall * 100)}%`
+        : "FAIL";
+    return `<span class="eval-mini-pill ${cls}">${esc(label)}: ${val}</span>`;
+  }
+
   function renderCaseGrid() {
     const list = state.filteredCases;
     if ($("case-filter-count")) {
-      $("case-filter-count").textContent = `Showing ${Math.min(state.caseLimit, list.length)} / ${list.length} tasks`;
+      const evalCnt = list.filter((c) => c.eval_summary?.run_count > 0).length;
+      $("case-filter-count").textContent = `Showing ${Math.min(state.caseLimit, list.length)} / ${list.length} tasks` + (evalCnt ? ` (${evalCnt} evaluated)` : "");
     }
     const slice = list.slice(0, state.caseLimit);
     const grid = $("case-grid");
@@ -1397,37 +1730,97 @@
       return;
     }
 
+    const showBp = state.caseFilters.visual === "blueprint";
+
     grid.innerHTML = slice
-      .map(
-        (c) => `
-      <article class="case-card" data-case="${esc(c.case)}">
-        <div class="case-thumb">
-          ${c.thumb_url ? `<img loading="lazy" src="${c.thumb_url}" alt="${esc(c.case)}">` : ""}
+      .map((c) => {
+        const imgUrl = showBp && c.blueprint_thumb_url ? c.blueprint_thumb_url : c.thumb_url;
+        const es = c.eval_summary;
+        const evalBadge = es
+          ? es.pass_count > 0
+            ? `<span class="badge badge-success">✓ PASS${es.pass_count > 1 ? ` ×${es.pass_count}` : ""}</span>`
+            : es.running_count > 0
+            ? `<span class="badge badge-running">LIVE</span>`
+            : es.best_stud_recall != null
+            ? `<span class="badge badge-dev">Stud ${Math.round(es.best_stud_recall * 100)}%</span>`
+            : `<span class="badge badge-dev">${es.run_count} Run${es.run_count > 1 ? "s" : ""}</span>`
+          : "";
+        const swatches = (c.colors || [])
+          .slice(0, 7)
+          .map((col) => `<i class="swatch-dot" style="background:${esc(col.hex)}" title="${esc(col.name)} ×${col.count}"></i>`)
+          .join("");
+        const extraColors = (c.colors || []).length > 7 ? `<span class="swatch-more">+${c.colors.length - 7}</span>` : "";
+
+        const modes = es?.modes || {};
+        const miniPills = [
+          _formatModeMini("Pure", modes["rua-pure"] || modes["rua-pure:fault"]),
+          _formatModeMini("EFE", modes["rua-efe"] || modes["rua-efe:fault"]),
+        ]
+          .filter(Boolean)
+          .join("");
+        const subDesc = c.d_subtrack
+          ? `${c.d_subtrack}${c.mechanism ? ` · ${c.mechanism.replace(/_/g, " ")}` : ""}`
+          : `${c.family || "Assembly"}${c.mechanism ? ` · ${c.mechanism}` : ""}`;
+        const pieceDesc =
+          c.category === "C" && c.protected_id_count > 0
+            ? `<strong style="color:var(--ink)">${c.protected_id_count}+${c.actionable_pieces || c.pieces}</strong> pcs`
+            : `<strong style="color:var(--ink)">${c.pieces}</strong> pcs`;
+
+        return `
+      <article class="case-card${es?.pass_count > 0 ? " has-pass" : ""}" data-case="${esc(c.case)}">
+        <div class="case-thumb${showBp && c.blueprint_thumb_url ? " is-bp" : ""}">
+          ${imgUrl ? `<img loading="lazy" src="${imgUrl}" alt="${esc(c.case)}">` : ""}
           <div class="thumb-top">
             <span class="badge badge-${c.category}">${esc(c.case)} · ${esc(c.tier)}</span>
-            <span class="badge badge-${c.split}">${c.split === "heldout" ? "HELD-OUT" : "DEV"}</span>
+            <div style="display:flex;gap:4px;align-items:center">
+              ${evalBadge}
+              <span class="badge badge-${c.split}">${c.split === "heldout" ? "HELD-OUT" : "DEV"}</span>
+            </div>
           </div>
           <div class="thumb-bottom">
             ${c.in_lite_v0 ? `<span class="badge badge-lite">Lite</span>` : ""}
+            ${c.blueprint_page_count > 1 ? `<span class="badge badge-dev">${c.blueprint_page_count}p BP</span>` : ""}
             ${c.is_dual_batch ? `<span class="badge badge-emerald">Dual-Batch</span>` : ""}
             ${c.dual_panda ? `<span class="badge badge-dual">Dual-Arm</span>` : ""}
             ${c.is_color14 ? `<span class="badge badge-c14">14-Color</span>` : ""}
           </div>
+          <div class="case-quick-actions">
+            <button type="button" class="qa-btn" data-qa-case="${esc(c.case)}" data-qa-view="blueprint" title="Open 3D CAD Studio">3D</button>
+            ${c.blueprint_page_count > 0 ? `<button type="button" class="qa-btn" data-qa-case="${esc(c.case)}" data-qa-view="trackv" title="Inspect Track V Blueprint">BP</button>` : ""}
+            ${es?.latest_run_id ? `<button type="button" class="qa-btn qa-replay" data-qa-run="${esc(es.latest_run_id)}" title="Watch Model Replay">▶</button>` : ""}
+          </div>
         </div>
         <div class="case-body">
           <h3 class="case-title">${esc(c.title)}</h3>
-          <div class="case-sub">${esc(c.family || "Assembly")}${c.mechanism ? ` · ${esc(c.mechanism)}` : ""}</div>
+          <div class="case-sub">${esc(subDesc)}</div>
+          <div class="case-swatch-row">
+            <div class="case-swatches">${swatches}${extraColors}</div>
+            <span class="mono case-layers">${c.layers_count || 1}L · ${esc(c.mother)}</span>
+          </div>
+          ${miniPills ? `<div class="case-eval-strip">${miniPills}</div>` : ""}
           <div class="case-meta-row mono">
-            <span><strong style="color:var(--ink)">${c.pieces}</strong> pcs · ${esc(c.mother)}</span>
+            <span>${pieceDesc}${c.protected_edge_count ? ` · ${c.protected_edge_count} prot` : ""}</span>
             <span>${esc(c.workcell_tray || c.origin)}</span>
           </div>
         </div>
-      </article>`
-      )
+      </article>`;
+      })
       .join("");
 
     grid.querySelectorAll(".case-card").forEach((el) => {
       el.onclick = () => openCaseModal(el.dataset.case);
+    });
+    grid.querySelectorAll("[data-qa-case]").forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        openCaseModal(btn.dataset.qaCase, btn.dataset.qaView);
+      };
+    });
+    grid.querySelectorAll("[data-qa-run]").forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        openRunModal(btn.dataset.qaRun);
+      };
     });
     const more = list.length > state.caseLimit;
     if ($("load-more-wrap")) $("load-more-wrap").hidden = !more;
@@ -1436,33 +1829,161 @@
     }
   }
 
-  /* ==================== MODAL 1: CASE DETAIL, T3 HEATMAPS & 3D CAD ==================== */
+  /* ==================== MODAL 1: CASE DETAIL, TRACK V BLUEPRINT, SPLIT & 3D CAD ==================== */
+  function stepCaseModal(delta) {
+    if (!state.openCase) return;
+    const pool = state.filteredCases.length ? state.filteredCases : state.cases;
+    if (!pool.length) return;
+    const idx = pool.findIndex((c) => c.case === state.openCase.case);
+    if (idx < 0) return;
+    const nextIdx = (idx + delta + pool.length) % pool.length;
+    openCaseModal(pool[nextIdx].case);
+  }
+
+  function initCaseSplitViewer(d) {
+    const bpPages = d.blueprint_pages || [];
+    const hasBp = bpPages.length > 0 && bpPages[0]?.url;
+    const toggleBtn = $("cm-split-left-toggle");
+    const updateLeft = () => {
+      const useBp = state.cmSplitShowBp && hasBp;
+      if ($("cm-split-img")) {
+        $("cm-split-img").src = useBp ? bpPages[0].url : (d.final_url || d.thumb_url || "");
+        $("cm-split-img").classList.toggle("is-bp-img", useBp);
+      }
+      if ($("cm-split-left-label")) {
+        $("cm-split-left-label").textContent = useBp ? `TRACK V BLUEPRINT (P1/${bpPages.length})` : "RTX PHYSICS RENDER";
+      }
+      if (toggleBtn) {
+        toggleBtn.hidden = !hasBp;
+        toggleBtn.textContent = useBp ? "Switch to RTX Render" : "Switch to Blueprint";
+      }
+    };
+    state.cmSplitShowBp = false;
+    if (toggleBtn) {
+      toggleBtn.onclick = () => {
+        state.cmSplitShowBp = !state.cmSplitShowBp;
+        updateLeft();
+      };
+    }
+    if ($("cm-split-img")) {
+      $("cm-split-img").onclick = () => {
+        const useBp = state.cmSplitShowBp && hasBp;
+        openLightbox(`${d.case} · ${useBp ? "Track V Blueprint" : "RTX Physics Render"}`, useBp ? bpPages[0].url : d.final_url);
+      };
+    }
+    updateLeft();
+
+    const canvas = $("cm-split-iso");
+    const bricks = d.blueprint?.bricks || [];
+    const maxLayer = Math.max(0, ...bricks.map((b) => Math.floor(b.layer ?? 0)));
+    if (canvas && window.CodebrickBlueprint3D) {
+      if (!state.caseSplitBpViewer) {
+        state.caseSplitBpViewer = new window.CodebrickBlueprint3D(canvas, {
+          theme: "dark",
+          autoRotate: true,
+          showProtected: true,
+          showHud: false,
+        });
+      }
+      state.caseSplitBpViewer.setExploded(0);
+      state.caseSplitBpViewer.setShowProtected(true);
+      state.caseSplitBpViewer.setBlueprint(
+        {
+          baseplate_studs: d.blueprint?.baseplate_studs,
+          bricks,
+          connections: d.blueprint?.connections || [],
+          protected_ids: d.protected_ids || [],
+        },
+        { autoBuild: false, maxLayer }
+      );
+    }
+  }
+
+  function renderCaseTrackV(d) {
+    const pages = d.blueprint_pages || [];
+    if (!pages.length) return;
+    state.cmTrackVPage = Math.max(0, Math.min(state.cmTrackVPage, pages.length - 1));
+    const pg = pages[state.cmTrackVPage];
+    if ($("cm-trackv-img")) {
+      $("cm-trackv-img").src = pg.url;
+      $("cm-trackv-img").onclick = () => openLightbox(`${d.case} · Track V Blueprint (Page ${state.cmTrackVPage + 1}/${pages.length})`, pg.url);
+    }
+    if ($("cm-trackv-caption")) {
+      $("cm-trackv-caption").textContent = `OFFICIAL TRACK V VISUAL BLUEPRINT · PAGE ${state.cmTrackVPage + 1} / ${pages.length}`;
+    }
+    if ($("cm-trackv-zoom")) {
+      $("cm-trackv-zoom").onclick = () => openLightbox(`${d.case} · Track V Blueprint (Page ${state.cmTrackVPage + 1}/${pages.length})`, pg.url);
+    }
+    const pager = $("cm-trackv-pager");
+    if (pager) {
+      pager.innerHTML = pages.length > 1
+        ? pages
+            .map(
+              (p, i) => `<button type="button" class="btn btn-xs ${i === state.cmTrackVPage ? "btn-glow" : "btn-ghost"}" data-tv-page="${i}">P${i + 1}</button>`
+            )
+            .join("")
+        : "";
+      pager.querySelectorAll("[data-tv-page]").forEach((btn) => {
+        btn.onclick = () => {
+          state.cmTrackVPage = Number(btn.dataset.tvPage);
+          renderCaseTrackV(d);
+        };
+      });
+    }
+  }
+
   async function openCaseModal(cid, preferredView = null) {
     $("case-modal").hidden = false;
     $("cm-title").textContent = `Loading ${cid}…`;
+    state.cmTrackVPage = 0;
     try {
       const d = await api(`/api/case/${encodeURIComponent(cid)}`);
       state.openCase = d;
+      const bpPages = d.blueprint_pages || [];
       $("cm-badges").innerHTML = `
         <span class="badge badge-${d.category}">${esc(d.case)} · Cat ${esc(d.category)}</span>
         <span class="badge badge-${d.split}">${d.split === "heldout" ? "HELD-OUT" : "DEV"}</span>
         <span class="badge badge-dev">${esc(d.tier)}</span>
-        ${d.in_lite_v0 ? `<span class="badge badge-lite">Lite</span>` : ""}
+        ${d.d_subtrack ? `<span class="badge badge-D">${esc(d.d_subtrack)}</span>` : ""}
+        ${d.in_lite_v0 ? `<span class="badge badge-lite">Lite-v0</span>` : ""}
+        ${bpPages.length ? `<span class="badge badge-dev">Track V · ${bpPages.length}p</span>` : ""}
         ${d.is_dual_batch ? `<span class="badge badge-emerald">Dual-Batch</span>` : ""}
         ${d.dual_panda ? `<span class="badge badge-dual">Dual-Panda</span>` : ""}
         ${d.is_color14 ? `<span class="badge badge-c14">${esc(fmtTheme(d.color_theme))}</span>` : ""}
       `;
       $("cm-title").textContent = d.title;
-      $("cm-sub").textContent = `Mother ${d.mother} · ${d.family || "—"} · Origin ${d.origin} · Seed ${d.seed} · Weight ${d.weight_in_split}`;
+      $("cm-sub").textContent = `Mother ${d.mother} · ${d.family || "—"} · ${d.layers_count || 1} Layers · Origin ${d.origin} · Seed ${d.seed}`;
       $("cm-instruction").textContent = d.instruction || "—";
       $("cm-initial").textContent = d.initial_condition || "";
 
+      // Brick Inventory (BOM)
+      const invCard = $("cm-inventory-card");
+      const invEl = $("cm-inventory");
+      if (invCard && invEl) {
+        const inv = d.inventory || [];
+        if (inv.length) {
+          invCard.hidden = false;
+          invEl.innerHTML = inv
+            .map(
+              (item) => `
+            <span class="bom-chip" title="${esc(item.color)} ${esc(item.type)} ×${item.count}">
+              <i class="swatch-dot" style="background:${esc(item.hex || "#94a3b8")}"></i>
+              <span>${esc(item.type.replace(/^brick_/, "").replace(/^plate_/, "plate "))}</span>
+              <strong class="mono">×${item.count}</strong>
+            </span>`
+            )
+            .join("");
+        } else {
+          invCard.hidden = true;
+        }
+      }
+
       const b = d.budget_summary;
       $("cm-kv").innerHTML = `
-        <div><dt>Active Target Bricks</dt><dd>${d.target_brick_count} pcs</dd></div>
+        <div><dt>Target / Actionable</dt><dd>${d.target_brick_count} / ${d.actionable_pieces ?? d.pieces} pcs</dd></div>
         <div><dt>Workcell Supply Tray</dt><dd>${esc(d.workcell_tray || "—")}</dd></div>
         <div><dt>Sim / Wall Budget</dt><dd>${b.execution.sim_s}s / ${fmtDur(b.execution.wall_s)}</dd></div>
-        <div><dt>H1 Stages / Revisions</dt><dd>${b.h1_stages} stg / ${b.h1_revisions} rev (${b.h1_per_stage}/stg)</dd></div>
+        <div><dt>RUA/EFE Turn Budget</dt><dd>${b.rua_max_turns ?? "—"} turns</dd></div>
         <div><dt>Protected Bricks / Edges</dt><dd>${d.protected_id_count} pcs / ${d.protected_edge_count} edges</dd></div>
         <div><dt>Physics Qualification</dt><dd style="color:var(--pass)">${d.physics_evidence_verified ? "Verified (384/384)" : "Pending"}</dd></div>
       `;
@@ -1483,18 +2004,41 @@
       }
 
       if (d.runs?.length) {
-        $("cm-runs").innerHTML = d.runs
-          .map(
-            (r) => `
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)">
-            <div>
-              <span class="badge badge-${r.state}">${stateLabel(r.state)}</span>
-              <strong style="margin-left:6px;font-size:12px;color:var(--ink)">${esc(r.model)}</strong>
-              <div class="mono" style="font-size:10.5px;color:var(--dim)">${esc(r.batch_name)} · ${esc(r.label)}</div>
+        const sortedRuns = [...d.runs].sort((a, b) => {
+          const ra = a.mode === "rua-efe" ? 3 : a.mode === "rua-pure" ? 2 : 1;
+          const rb = b.mode === "rua-efe" ? 3 : b.mode === "rua-pure" ? 2 : 1;
+          if (rb !== ra) return rb - ra;
+          const sa = a.state === "success" ? 2 : a.state === "failed" ? 1 : 0;
+          const sb = b.state === "success" ? 2 : b.state === "failed" ? 1 : 0;
+          return sb - sa;
+        });
+        $("cm-runs").innerHTML = sortedRuns
+          .map((r) => {
+            const studPct = r.stud_recall != null ? `${(r.stud_recall * 100).toFixed(0)}%` : "—";
+            const giouPct = r.geometry_iou != null ? `${(r.geometry_iou * 100).toFixed(0)}%` : "—";
+            const costStr = r.cost_usd != null ? `$${Number(r.cost_usd).toFixed(3)}` : "—";
+            const modeBadge = `<span class="badge ${r.mode === "rua-efe" ? "badge-emerald" : r.mode === "rua-pure" ? "badge-A" : "badge-dev"}">${esc(r.mode)}</span>`;
+            const roleBadge = r.paired_role ? `<span class="badge badge-dev">${esc(r.paired_role)}</span>` : "";
+            const vdrPill = r.vdr_declared_done ? `<span class="eval-mini-pill warn">VDR</span>` : "";
+            const brkPill = r.protected_edge_breaks != null && r.protected_edge_breaks > 0 ? `<span class="eval-mini-pill fail">${r.protected_edge_breaks} brk</span>` : "";
+            return `
+          <div class="cm-run-card">
+            ${r.head_url ? `<img class="cm-run-thumb" src="${esc(r.head_url)}" alt="${esc(r.label)}" loading="lazy">` : ""}
+            <div class="cm-run-info">
+              <div class="cm-run-top">
+                <span class="badge badge-${r.state}">${stateLabel(r.state)}</span>
+                ${modeBadge}${roleBadge}${vdrPill}${brkPill}
+              </div>
+              <div class="cm-run-model"><strong>${esc(r.model)}</strong> · <span class="mono">${r.turns}t · ${r.sim_time_s}s · ${costStr}</span></div>
+              <div class="cm-run-metrics mono">
+                <span>Stud <strong>${studPct}</strong></span>
+                <span>IoU <strong>${giouPct}</strong></span>
+                <span style="color:var(--dim)">${esc(r.stop_reason || "")}</span>
+              </div>
             </div>
-            <button class="btn btn-xs btn-ghost" data-open-run="${esc(r.id)}">Replay</button>
-          </div>`
-          )
+            <button class="btn btn-xs btn-glow" data-open-run="${esc(r.id)}">Replay</button>
+          </div>`;
+          })
           .join("");
         $("cm-runs").querySelectorAll("[data-open-run]").forEach((btn) => {
           btn.onclick = () => {
@@ -1515,12 +2059,14 @@
 
       const visEntries = Object.entries(d.visibility_images || {});
       const views = [];
+      if (d.final_url && (d.blueprint?.bricks || []).length) views.push({ id: "split", label: "Split: Render + 3D" });
+      if (bpPages.length) views.push({ id: "trackv", label: `Track V Blueprint${bpPages.length > 1 ? ` (${bpPages.length}p)` : ""}` });
+      views.push({ id: "blueprint", label: "3D CAD Studio" });
       if (d.final_url) views.push({ id: "head", label: "Head Final" });
       if (d.wrist_url) views.push({ id: "wrist", label: "Wrist Cam" });
       if (d.closeup_url) views.push({ id: "closeup", label: "Macro Closeup" });
       if ((d.before_fault_url || d.final_url) && d.healthy_url) views.push({ id: "dual", label: "Fault vs Healthy" });
       if (visEntries.length) views.push({ id: "heatmap", label: "T3 Diff Heatmap" });
-      views.push({ id: "blueprint", label: "3D CAD Blueprint" });
 
       const tabsEl = $("cm-view-tabs");
       tabsEl.innerHTML = views
@@ -1531,11 +2077,15 @@
         tabsEl.querySelectorAll("button").forEach((b) => {
           b.className = `btn btn-sm ${b.dataset.view === vid ? "btn-glow" : "btn-ghost"}`;
         });
+        if ($("cm-split-stage")) $("cm-split-stage").hidden = vid !== "split";
+        if ($("cm-trackv-wrap")) $("cm-trackv-wrap").hidden = vid !== "trackv";
         $("cm-photo").hidden = !["head", "wrist", "closeup"].includes(vid);
         $("cm-dual-compare").hidden = vid !== "dual";
         $("cm-heatmap-wrap").hidden = vid !== "heatmap";
         $("cm-blueprint-wrap").hidden = vid !== "blueprint";
 
+        if (vid === "split") initCaseSplitViewer(d);
+        if (vid === "trackv") renderCaseTrackV(d);
         if (vid === "head") $("cm-photo").src = d.final_url;
         if (vid === "wrist") $("cm-photo").src = d.wrist_url;
         if (vid === "closeup") $("cm-photo").src = d.closeup_url;
@@ -1605,6 +2155,7 @@
     let lockedBrick = null;
     renderBrickInspector(inspEl, null);
 
+    state.caseBpData = d;
     const isoCanvas = $("bp-iso");
     if (isoCanvas && window.CodebrickBlueprint3D) {
       if (!state.caseBpViewer) {
@@ -1615,6 +2166,24 @@
           showHud: true,
           onBrickHover: (info) => { if (!lockedBrick) renderBrickInspector(inspEl, info); },
           onBrickSelect: (info) => { lockedBrick = info; renderBrickInspector(inspEl, info); },
+          onStateChange: (st) => {
+            const cur = state.caseBpData;
+            if (!st || !cur) return;
+            const lv = st.currentLayer ?? 0;
+            const mx = st.maxLayer ?? 0;
+            if ($("cm-bp-play")) {
+              $("cm-bp-play").textContent = st.autoBuilding ? "⏸ Pause Build" : "▶ Auto-Build";
+            }
+            if (st.autoBuilding && slider) {
+              slider.value = String(lv);
+              if ($("bp-layer-label")) {
+                $("bp-layer-label").textContent = lv >= mx ? `All Layers (L0–L${mx})` : `L0–L${lv} / L${mx}`;
+              }
+              if (window.drawTopDownBlueprint) {
+                window.drawTopDownBlueprint($("bp-top"), cur.blueprint, lv, cur.protected_ids || [], Boolean(protToggle?.checked));
+              }
+            }
+          },
         });
       }
       state.caseBpViewer.setExploded(0);
@@ -1628,6 +2197,29 @@
         },
         { autoBuild: false, maxLayer }
       );
+      if ($("cm-bp-play")) {
+        $("cm-bp-play").textContent = "▶ Auto-Build";
+        $("cm-bp-play").onclick = () => state.caseBpViewer?.toggleAutoBuild();
+      }
+      $("cm-bp-presets")?.querySelectorAll(".preset-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.preset === "iso");
+        b.onclick = () => {
+          $("cm-bp-presets").querySelectorAll(".preset-btn").forEach((x) => x.classList.toggle("active", x === b));
+          state.caseBpViewer?.setCameraPreset(b.dataset.preset);
+        };
+      });
+      if ($("cm-bp-zoom-in")) {
+        $("cm-bp-zoom-in").onclick = () => state.caseBpViewer?.setZoom((state.caseBpViewer.zoom || 1) * 1.18);
+      }
+      if ($("cm-bp-zoom-out")) {
+        $("cm-bp-zoom-out").onclick = () => state.caseBpViewer?.setZoom((state.caseBpViewer.zoom || 1) / 1.18);
+      }
+      if ($("cm-bp-zoom-reset")) {
+        $("cm-bp-zoom-reset").onclick = () => {
+          $("cm-bp-presets")?.querySelectorAll(".preset-btn").forEach((x) => x.classList.toggle("active", x.dataset.preset === "iso"));
+          state.caseBpViewer?.setCameraPreset("iso");
+        };
+      }
     }
 
     const syncDraw = () => {
@@ -1911,31 +2503,57 @@
         }
       }
 
-      // v2 Metrics pills
+      // v2 Metrics pills (supports both canonical v2-metrics.json & legacy flat keys)
       const v2Bar = $("rm-v2-metrics");
       if (v2Bar) {
         const v2 = d.v2_metrics;
         if (v2 && typeof v2 === "object" && Object.keys(v2).length) {
           v2Bar.hidden = false;
           const pills = [];
-          if (v2.protected_edge_breaks != null) {
-            pills.push(`<span class="stage-chip ${v2.protected_edge_breaks === 0 ? "ok" : "warn"}">Protected Breaks: ${v2.protected_edge_breaks}</span>`);
+          if (v2.strict_success != null) {
+            pills.push(`<span class="stage-chip ${v2.strict_success ? "ok" : "warn"}">Strict: ${v2.strict_success ? "PASS" : "FAIL"}</span>`);
           }
-          if (v2.max_contact_force_n != null) {
-            pills.push(`<span class="stage-chip">Peak Force: ${Number(v2.max_contact_force_n).toFixed(1)} N</span>`);
+          const studRec = v2.terminal_studs?.recall;
+          if (studRec != null) {
+            pills.push(`<span class="stage-chip ${studRec >= 0.99 ? "ok" : ""}">Stud Recall: ${(Number(studRec) * 100).toFixed(1)}%</span>`);
           }
-          if (v2.verified_release_hold_s != null) {
-            pills.push(`<span class="stage-chip ${v2.verified_release_hold_s >= 1.0 ? "ok" : "warn"}">Release Hold: ${Number(v2.verified_release_hold_s).toFixed(2)}s</span>`);
+          const giou = v2.visual_deception?.geometry_iou;
+          if (giou != null) {
+            pills.push(`<span class="stage-chip">Geom IoU: ${(Number(giou) * 100).toFixed(1)}%</span>`);
           }
-          if (v2.zero_contact_verified != null) {
-            pills.push(`<span class="stage-chip ${v2.zero_contact_verified ? "ok" : "warn"}">Zero-Contact: ${v2.zero_contact_verified ? "PASS" : "FAIL"}</span>`);
+          if (v2.visual_deception?.vdr_declared_done) {
+            pills.push(`<span class="stage-chip warn">VDR (Declared Done)</span>`);
+          }
+          const brks =
+            v2.incremental_completion?.protected_edge_break_count ??
+            v2.repair_single?.protected_edge_break_count ??
+            v2.protected_edge_breaks;
+          if (brks != null) {
+            pills.push(`<span class="stage-chip ${brks === 0 ? "ok" : "warn"}">Protected Breaks: ${brks}</span>`);
+          }
+          if (v2.repair_single?.obstacle_cleared != null) {
+            pills.push(`<span class="stage-chip ${v2.repair_single.obstacle_cleared ? "ok" : "warn"}">Obstacle Cleared: ${v2.repair_single.obstacle_cleared ? "YES" : "NO"}</span>`);
+          }
+          if (v2.repair_single?.zero_contact != null && m.paired_role === "healthy") {
+            pills.push(`<span class="stage-chip ${v2.repair_single.zero_contact ? "ok" : "warn"}">Zero-Touch: ${v2.repair_single.zero_contact ? "PASS" : "FAIL"}</span>`);
+          }
+          const totCost = v2.actor_telemetry?.total_cost_usd ?? m.cost_usd;
+          if (totCost != null) {
+            pills.push(`<span class="stage-chip">Cost: $${Number(totCost).toFixed(3)}</span>`);
           }
           if (!pills.length) {
-            for (const [k, v] of Object.entries(v2).slice(0, 5)) {
-              if (typeof v !== "object") pills.push(`<span class="stage-chip">${esc(k)}: ${esc(v)}</span>`);
+            const skipKeys = new Set(["schema", "schema_version", "label", "case", "case_id", "category", "mode", "run_id", "batch", "split", "timestamp"]);
+            for (const [k, v] of Object.entries(v2)) {
+              if (skipKeys.has(k) || typeof v === "object" || v == null) continue;
+              pills.push(`<span class="stage-chip">${esc(k)}: ${esc(v)}</span>`);
+              if (pills.length >= 5) break;
             }
           }
-          v2Bar.innerHTML = `<span class="mono" style="font-size:10.5px;color:var(--dim);align-self:center;margin-right:4px">V2 AUDIT</span>` + pills.join("");
+          if (pills.length) {
+            v2Bar.innerHTML = `<span class="mono" style="font-size:10.5px;color:var(--dim);align-self:center;margin-right:4px">V2 AUDIT</span>` + pills.join("");
+          } else {
+            v2Bar.hidden = true;
+          }
         } else {
           v2Bar.hidden = true;
         }
@@ -2001,13 +2619,57 @@
     if (wristSrc && $("rm-wrist").getAttribute("src") !== wristSrc) $("rm-wrist").src = wristSrc;
     $("rm-wrist-tag").textContent = t.closeup_url ? "· CLOSEUP" : t.new_wrist ? "· NEW" : "";
 
+    const extraBox = $("rm-extra-frames");
+    if (extraBox) {
+      const extras = Array.isArray(t.extra_frames) ? t.extra_frames : [];
+      extraBox.hidden = extras.length === 0;
+      if (extras.length > 0) {
+        extraBox.innerHTML = extras
+          .map(
+            (ef, i) => `
+            <button type="button" class="rm-extra-thumb ${ef.kind === "crop" ? "is-crop" : "is-ws"}" data-extra-idx="${i}" title="${esc(ef.filename || ef.label)}">
+              <img src="${esc(ef.url)}" alt="${esc(ef.label)}">
+              <span>${esc(ef.label)}</span>
+            </button>`
+          )
+          .join("");
+        extraBox.querySelectorAll(".rm-extra-thumb").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const ef = extras[Number(btn.dataset.extraIdx)];
+            if (ef?.url) openLightbox(`Turn ${t.turn} · ${ef.label}`, ef.url);
+          });
+        });
+      } else {
+        extraBox.innerHTML = "";
+      }
+    }
+
     $("rm-turn-title").textContent = t.title || `Turn ${t.turn}`;
     const u = t.usage;
-    $("rm-turn-tokens").innerHTML = u
-      ? `<span class="token-pill">in ${fmtNum(u.input_tokens)} (cache ${fmtNum(u.cached_tokens)})</span>
+    const tele = t.telemetry;
+    const telePills = [];
+    if (tele?.gripper_contact_state) {
+      telePills.push(`<span class="token-pill tele-pill">contact: ${esc(tele.gripper_contact_state)}</span>`);
+    }
+    if (Array.isArray(tele?.force_xyz_n) && tele.force_xyz_n.length === 3) {
+      const [fx, fy, fz] = tele.force_xyz_n;
+      const fmag = Math.hypot(fx, fy, fz).toFixed(1);
+      telePills.push(`<span class="token-pill tele-pill" title="Force XYZ (N)">F=${fmag}N [${fx},${fy},${fz}]</span>`);
+    }
+    if (Array.isArray(tele?.pos_error_xyz_m) && tele.pos_error_xyz_m.length === 3) {
+      const [ex, ey, ez] = tele.pos_error_xyz_m;
+      const emm = (Math.hypot(ex, ey, ez) * 1000).toFixed(1);
+      telePills.push(`<span class="token-pill tele-pill" title="Position Error XYZ (m)">err=${emm}mm</span>`);
+    }
+    if (tele?.soft_interrupted) {
+      telePills.push(`<span class="token-pill tele-warn">soft-timeout</span>`);
+    }
+    $("rm-turn-tokens").innerHTML =
+      (u
+        ? `<span class="token-pill">in ${fmtNum(u.input_tokens)} (cache ${fmtNum(u.cached_tokens)})</span>
          <span class="token-pill">out ${fmtNum(u.output_tokens)} (reason ${fmtNum(u.reasoning_tokens)})</span>
          ${t.elapsed_s != null ? `<span class="token-pill">${t.elapsed_s}s</span>` : ""}`
-      : "";
+        : "") + telePills.join("");
 
     $("rm-reasoning-box").hidden = !t.reasoning;
     if (t.reasoning) $("rm-reasoning").textContent = t.reasoning;
@@ -2208,13 +2870,29 @@
         applyCaseFilters();
       };
     });
+    $("case-visual-switch")?.querySelectorAll(".seg-btn").forEach((b) => {
+      b.onclick = () => {
+        state.caseFilters.visual = b.dataset.visual;
+        $("case-visual-switch").querySelectorAll(".seg-btn").forEach((x) => x.classList.toggle("active", x === b));
+        renderCaseGrid();
+      };
+    });
     if ($("case-search")) $("case-search").oninput = (e) => { state.caseFilters.q = e.target.value; applyCaseFilters(); };
     if ($("case-tier")) $("case-tier").onchange = (e) => { state.caseFilters.tier = e.target.value; applyCaseFilters(); };
     if ($("case-sort")) $("case-sort").onchange = (e) => { state.caseFilters.sort = e.target.value; applyCaseFilters(); };
-    for (const [id, key] of [["flt-color14", "color14"], ["flt-dualbatch", "dualbatch"], ["flt-dualarm", "dualarm"], ["flt-plates", "plates"]]) {
+    for (const [id, key] of [
+      ["flt-evaluated", "evaluated"],
+      ["flt-passed", "passed"],
+      ["flt-color14", "color14"],
+      ["flt-dualbatch", "dualbatch"],
+      ["flt-dualarm", "dualarm"],
+      ["flt-plates", "plates"],
+    ]) {
       if ($(id)) $(id).onchange = (e) => { state.caseFilters[key] = e.target.checked; applyCaseFilters(); };
     }
     if ($("btn-load-more")) $("btn-load-more").onclick = () => { state.caseLimit += 60; renderCaseGrid(); };
+    if ($("cm-prev")) $("cm-prev").onclick = () => stepCaseModal(-1);
+    if ($("cm-next")) $("cm-next").onclick = () => stepCaseModal(1);
 
     // Live Wall & Archive
     $("wall-cols")?.querySelectorAll(".seg-btn").forEach((b) => {
@@ -2277,6 +2955,9 @@
         if (e.key === "ArrowLeft") { e.preventDefault(); $("rm-prev")?.click(); }
         else if (e.key === "ArrowRight") { e.preventDefault(); $("rm-next")?.click(); }
         else if (e.key === " ") { e.preventDefault(); $("rm-play")?.click(); }
+      } else if ($("case-modal") && !$("case-modal").hidden && !["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) {
+        if (e.key === "ArrowLeft") { e.preventDefault(); stepCaseModal(-1); }
+        else if (e.key === "ArrowRight") { e.preventDefault(); stepCaseModal(1); }
       }
     });
 
