@@ -1039,7 +1039,165 @@
     }
   }
 
+  // Fast static tight-framed isometric thumbnail renderer (no RAF loop or listeners)
+  function renderBlueprintThumb(canvas, blueprint, opts = {}) {
+    if (!canvas) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cssW = opts.width || canvas.clientWidth || 320;
+    const cssH = opts.height || canvas.clientHeight || 205;
+    const targetW = Math.max(1, Math.round(cssW * dpr));
+    const targetH = Math.max(1, Math.round(cssH * dpr));
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const w = cssW;
+    const h = cssH;
+    ctx.clearRect(0, 0, w, h);
+
+    // Dark Obsidian studio card backdrop with subtle teal radial light
+    ctx.fillStyle = "#0a1019";
+    ctx.fillRect(0, 0, w, h);
+    const glow = ctx.createRadialGradient(w * 0.5, h * 0.52, 8, w * 0.5, h * 0.52, Math.max(w, h) * 0.62);
+    glow.addColorStop(0, "rgba(20, 184, 166, 0.14)");
+    glow.addColorStop(0.55, "rgba(56, 189, 248, 0.04)");
+    glow.addColorStop(1, "rgba(7, 10, 15, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, w, h);
+
+    const bricks = normalizeBricks(blueprint?.bricks || []);
+    if (!bricks.length) {
+      ctx.fillStyle = "rgba(148,163,184,0.5)";
+      ctx.font = '600 11px "JetBrains Mono", ui-monospace, monospace';
+      ctx.textAlign = "center";
+      ctx.fillText("EMPTY BLUEPRINT", w / 2, h / 2);
+      ctx.textAlign = "start";
+      return;
+    }
+
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, maxZ = 1.2;
+    for (const b of bricks) {
+      if (b.x0 < minX) minX = b.x0;
+      if (b.x1 > maxX) maxX = b.x1;
+      if (b.y0 < minY) minY = b.y0;
+      if (b.y1 > maxY) maxY = b.y1;
+      if (b.z1 > maxZ) maxZ = b.z1;
+    }
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    const padStuds = Math.min(2.0, Math.max(0.9, Math.max(maxX - minX, maxY - minY) * 0.12));
+    const bx0 = minX - padStuds, bx1 = maxX + padStuds;
+    const by0 = minY - padStuds, by1 = maxY + padStuds;
+
+    const az = opts.az != null ? opts.az : 0.68;
+    const el = opts.el != null ? opts.el : 0.54;
+    const sinA = Math.sin(az), cosA = Math.cos(az);
+    const sinE = Math.sin(el), cosE = Math.cos(el);
+
+    // Exact projected bounding box for tight studio framing
+    const projRaw = (x, y, z) => {
+      const dx = x - cx, dy = y - cy;
+      const rx = dx * cosA - dy * sinA;
+      const ry = dx * sinA + dy * cosA;
+      return [rx, ry * sinE - z * cosE];
+    };
+    let uMin = Infinity, uMax = -Infinity, vMin = Infinity, vMax = -Infinity;
+    for (const x of [bx0, bx1]) {
+      for (const y of [by0, by1]) {
+        for (const z of [-0.35, 0, maxZ + 0.25]) {
+          const [u, v] = projRaw(x, y, z);
+          if (u < uMin) uMin = u;
+          if (u > uMax) uMax = u;
+          if (v < vMin) vMin = v;
+          if (v > vMax) vMax = v;
+        }
+      }
+    }
+    const spanU = Math.max(2.5, uMax - uMin);
+    const spanV = Math.max(2.0, vMax - vMin);
+    const scale = Math.min((w * 0.84) / spanU, (h * 0.82) / spanV, 26);
+    const ox = w * 0.5 - ((uMin + uMax) / 2) * scale;
+    const oy = h * 0.51 - ((vMin + vMax) / 2) * scale;
+
+    const proj = (x, y, z) => {
+      const [u, v] = projRaw(x, y, z);
+      return [ox + u * scale, oy + v * scale];
+    };
+
+    const drawQuad = (pts, fill, stroke, lw = 0.65) => {
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.closePath();
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+    };
+
+    // Compact obsidian baseplate pad under structure
+    const pThick = 0.36;
+    const topC = [proj(bx0, by0, 0), proj(bx1, by0, 0), proj(bx1, by1, 0), proj(bx0, by1, 0)];
+    const botC = [proj(bx0, by0, -pThick), proj(bx1, by0, -pThick), proj(bx1, by1, -pThick), proj(bx0, by1, -pThick)];
+    if (sinA > 0) drawQuad([topC[1], topC[2], botC[2], botC[1]], "#121a26", "rgba(148,163,184,0.22)", 0.7);
+    else drawQuad([topC[0], topC[3], botC[3], botC[0]], "#121a26", "rgba(148,163,184,0.22)", 0.7);
+    if (cosA > 0) drawQuad([topC[3], topC[2], botC[2], botC[3]], "#182334", "rgba(148,163,184,0.22)", 0.7);
+    else drawQuad([topC[0], topC[1], botC[1], botC[0]], "#182334", "rgba(148,163,184,0.22)", 0.7);
+    drawQuad(topC, "rgba(21, 30, 44, 0.94)", "rgba(20, 184, 166, 0.32)", 0.9);
+
+    const ordered = sortBricksForAzimuth(bricks, az);
+    const drawStuds = scale >= 5.2 && ordered.length <= 160;
+    const drawEdge = scale >= 3.0;
+
+    for (const b of ordered) {
+      const p000 = proj(b.x0, b.y0, b.z0), p100 = proj(b.x1, b.y0, b.z0);
+      const p110 = proj(b.x1, b.y1, b.z0), p010 = proj(b.x0, b.y1, b.z0);
+      const p001 = proj(b.x0, b.y0, b.z1), p101 = proj(b.x1, b.y0, b.z1);
+      const p111 = proj(b.x1, b.y1, b.z1), p011 = proj(b.x0, b.y1, b.z1);
+
+      const isDarkCol = b.colorName === "black" || b.colorName === "dark_blue" || b.colorName === "dark_gray";
+      const edgeCol = drawEdge ? (isDarkCol ? "rgba(226,232,240,0.24)" : "rgba(5,9,15,0.48)") : null;
+      const topFill = shadeHex(b.hex, 1.07, isDarkCol ? 16 : 5);
+      const sideXFill = shadeHex(b.hex, sinA > 0 ? 0.84 : 0.72, isDarkCol ? 8 : 0);
+      const sideYFill = shadeHex(b.hex, cosA > 0 ? 0.70 : 0.82, isDarkCol ? 6 : 0);
+
+      if (sinA > 0) drawQuad([p100, p110, p111, p101], sideXFill, edgeCol, 0.6);
+      else drawQuad([p000, p010, p011, p001], sideXFill, edgeCol, 0.6);
+
+      if (cosA > 0) drawQuad([p010, p110, p111, p011], sideYFill, edgeCol, 0.6);
+      else drawQuad([p000, p100, p101, p001], sideYFill, edgeCol, 0.6);
+
+      drawQuad([p001, p101, p111, p011], topFill, edgeCol, 0.65);
+
+      if (drawStuds) {
+        const studRx = Math.max(1.2, 0.27 * scale);
+        const studRy = Math.max(0.65, studRx * sinE);
+        const studH = Math.max(0.8, 0.16 * scale * cosE);
+        const studSide = shadeHex(b.hex, 0.78, isDarkCol ? 10 : 0);
+        const studTop = shadeHex(b.hex, 1.14, isDarkCol ? 20 : 8);
+        for (let ix = 0; ix < b.w; ix++) {
+          for (let iy = 0; iy < b.h; iy++) {
+            const [sx, sy] = proj(b.x0 + ix + 0.5, b.y0 + iy + 0.5, b.z1);
+            ctx.fillStyle = studSide;
+            ctx.fillRect(sx - studRx, sy - studH, studRx * 2, studH);
+            ctx.fillStyle = studTop;
+            ctx.beginPath();
+            ctx.ellipse(sx, sy - studH, studRx, studRy, 0, 0, Math.PI * 2);
+            ctx.fill();
+            if (scale >= 8) {
+              ctx.strokeStyle = isDarkCol ? "rgba(255,255,255,0.2)" : "rgba(0,0,0,0.22)";
+              ctx.lineWidth = 0.5;
+              ctx.stroke();
+            }
+          }
+        }
+      }
+    }
+  }
+
   window.BRICK_COLORS = BRICK_COLORS;
   window.CodebrickBlueprint3D = Blueprint3DViewer;
   window.drawTopDownBlueprint = drawTopDownBlueprint;
+  window.renderBlueprintThumb = renderBlueprintThumb;
 })();

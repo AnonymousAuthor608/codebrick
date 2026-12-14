@@ -1,0 +1,841 @@
+/* Codebrick Studio — Unified Blueprint Library Tab & 3D Inspector Modal */
+(() => {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const IS_STATIC = Boolean(window.CODEBRICK_STATIC_MODE);
+  const STORAGE_KEY = "codebrick_bp_shortlist_v1";
+
+  const POOL_LABELS = {
+    "10k_train": "10k Train Pool",
+    casebank_v2: "Casebank-v2",
+    casebank_v1: "Casebank-v1",
+  };
+
+  const SOURCE_SHORT = {
+    LDraw_OMR: "Real LEGO · OMR",
+    StableText2Brick: "StableText2Brick",
+    procedural_compact: "Procedural",
+    workbenchmark: "WorkBenchMark",
+    custom_design: "Custom Design",
+    freeze_v1_dev_train: "v1 Dev Train",
+    "APEX-MR": "APEX-MR",
+  };
+
+  const MODE_META = {
+    omr_exact: { label: "OMR Exact", cls: "bp-mode-exact" },
+    omr_dp_retiled: { label: "OMR DP-Retiled", cls: "bp-mode-dp" },
+    omr_cuboid_core: { label: "OMR Cuboid Core", cls: "bp-mode-core" },
+    exact: { label: "Exact", cls: "bp-mode-std" },
+    v1_adapted: { label: "v1 Adapted", cls: "bp-mode-dp" },
+    v1_original: { label: "v1 Original", cls: "bp-mode-std" },
+  };
+
+  const state = {
+    loaded: false,
+    loading: false,
+    summary: null,
+    blueprints: [],
+    byId: new Map(),
+    geometries: {},
+    decodedCache: new Map(),
+    filtered: [],
+    shownCount: 36,
+    shortlist: new Set(),
+    filters: {
+      pool: "ALL",
+      source: "ALL",
+      mode: "ALL",
+      search: "",
+      sort: "default",
+      platesOnly: false,
+      so101Only: false,
+      fullSetOnly: false,
+      bimanualOnly: false,
+      shortlistOnly: false,
+    },
+    openId: null,
+    viewer3d: null,
+    autoSpin: true,
+    bound: false,
+  };
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function showToast(msg) {
+    const el = $("toast");
+    if (!el) return;
+    el.textContent = msg;
+    el.hidden = false;
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.hidden = true; }, 2200);
+  }
+
+  function loadShortlist() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) state.shortlist = new Set(arr.map(String));
+      }
+    } catch (_) {
+      state.shortlist = new Set();
+    }
+  }
+
+  function saveShortlist() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([...state.shortlist]));
+    } catch (_) {}
+    updateShortlistBadge();
+  }
+
+  function updateShortlistBadge() {
+    const n = state.shortlist.size;
+    const countEl = $("bp-shortlist-count");
+    if (countEl) countEl.textContent = String(n);
+    const statEl = $("bp-stat-shortlist-val");
+    if (statEl) statEl.textContent = String(n);
+    const btnExp = $("bp-export-shortlist");
+    if (btnExp) btnExp.textContent = `Export ★ (${n})`;
+  }
+
+  function toggleShortlist(bpId) {
+    if (!bpId) return;
+    if (state.shortlist.has(bpId)) {
+      state.shortlist.delete(bpId);
+      showToast(`Removed from shortlist (${state.shortlist.size} saved)`);
+    } else {
+      state.shortlist.add(bpId);
+      showToast(`★ Shortlisted (${state.shortlist.size} saved)`);
+    }
+    saveShortlist();
+    document.querySelectorAll(`.bp-star-btn[data-bp-id="${CSS.escape(bpId)}"]`).forEach((btn) => {
+      const on = state.shortlist.has(bpId);
+      btn.classList.toggle("starred", on);
+      btn.textContent = on ? "★" : "☆";
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    if (state.openId === bpId) {
+      const mb = $("bpm-star");
+      if (mb) {
+        const on = state.shortlist.has(bpId);
+        mb.classList.toggle("starred", on);
+        mb.textContent = on ? "★ Shortlisted" : "☆ Shortlist";
+      }
+    }
+    if (state.filters.shortlistOnly) applyFilters(false);
+  }
+
+  function exportShortlistJson() {
+    const ids = [...state.shortlist];
+    if (!ids.length) {
+      showToast("No blueprints shortlisted yet — click ☆ on any card first.");
+      return;
+    }
+    const items = ids.map((id) => state.byId.get(id)).filter(Boolean);
+    const payload = {
+      schema: "codebrick-blueprint-shortlist/1",
+      exported_at: new Date().toISOString(),
+      count: items.length,
+      ids,
+      blueprints: items.map((b) => ({
+        id: b.id,
+        display_id: b.display_id,
+        pool: b.pool,
+        split: b.split,
+        source: b.source,
+        import_mode: b.import_mode,
+        title: b.title,
+        pieces: b.pieces,
+        layers: b.layers,
+        set_number: b.set_number,
+        set_title: b.set_title,
+        theme: b.theme,
+        year: b.year,
+        submodel: b.submodel,
+        cuboid_fraction: b.cuboid_fraction,
+        so101_feasible: b.so101_feasible,
+        has_plates: b.has_plates,
+      })),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `codebrick_blueprint_shortlist_${items.length}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast(`Exported ${items.length} shortlisted blueprints`);
+  }
+
+  function decodeBlueprintGeometry(bpId) {
+    if (state.decodedCache.has(bpId)) return state.decodedCache.get(bpId);
+    const entry = state.geometries[bpId];
+    if (!entry) return { baseplate_studs: [20, 20], bricks: [] };
+    const plate = Array.isArray(entry.p) && entry.p.length >= 2 ? entry.p : [20, 20];
+    const rows = Array.isArray(entry.b) ? entry.b : [];
+    const bricks = rows.map((r, i) => {
+      const [w, h, cx, cy, z0p, hp, color, yaw] = r;
+      const prefix = hp === 1 ? "plate" : "brick";
+      return {
+        id: `b_${String(i + 1).padStart(2, "0")}`,
+        type: `${prefix}_${w}x${h}`,
+        dimensions_studs: [w, h],
+        center_xy_studs: [cx, cy],
+        layer: Math.floor((z0p || 0) / 3),
+        z_plates: z0p || 0,
+        height_plates: hp || 3,
+        color: color || "light_gray",
+        yaw_index: yaw || 0,
+      };
+    });
+    const out = { baseplate_studs: plate, bricks };
+    state.decodedCache.set(bpId, out);
+    return out;
+  }
+
+  async function ensureLoaded() {
+    if (state.loaded || state.loading) return;
+    state.loading = true;
+    const grid = $("bp-grid");
+    if (grid) {
+      grid.innerHTML = `<div class="bp-loading-state">Loading 1,656 compiled blueprints &amp; 3D CAD geometries…</div>`;
+    }
+    try {
+      const idxUrl = IS_STATIC ? "./data/blueprints.json" : "/api/blueprints";
+      const geomUrl = IS_STATIC ? "./data/blueprints_geom.json" : "/api/blueprints_geom";
+      const [idxResp, geomResp] = await Promise.all([
+        fetch(idxUrl, { cache: IS_STATIC ? "default" : "no-store" }),
+        fetch(geomUrl, { cache: "default" }),
+      ]);
+      if (!idxResp.ok) throw new Error(`Index HTTP ${idxResp.status}`);
+      if (!geomResp.ok) throw new Error(`Geometry HTTP ${geomResp.status}`);
+      const [idxData, geomData] = await Promise.all([idxResp.json(), geomResp.json()]);
+
+      state.summary = idxData.summary || {};
+      state.blueprints = Array.isArray(idxData.blueprints) ? idxData.blueprints : [];
+      state.byId = new Map(state.blueprints.map((b) => [b.id, b]));
+      state.geometries = geomData.geometries || {};
+      state.loaded = true;
+
+      const tabPill = $("tab-bp-count");
+      if (tabPill) tabPill.textContent = state.blueprints.length.toLocaleString("en-US");
+
+      renderStatsStrip();
+      applyFilters(true);
+      if (state.pendingOpenId && state.byId.has(state.pendingOpenId)) {
+        const pid = state.pendingOpenId;
+        state.pendingOpenId = null;
+        openModal(pid);
+      }
+    } catch (err) {
+      if (grid) {
+        grid.innerHTML = `<div class="bp-loading-state bp-error">Failed to load Blueprint Library: ${esc(err.message)}</div>`;
+      }
+    } finally {
+      state.loading = false;
+    }
+  }
+
+  function renderStatsStrip() {
+    const strip = $("bp-stats-strip");
+    if (!strip || !state.summary) return;
+    const s = state.summary;
+    const byP = s.by_pool || {};
+    const byS = s.by_source || {};
+    const cards = [
+      { key: "all", label: "ALL BLUEPRINTS", val: s.total || 0, sub: "3 unified pools", action: () => setQuickFilter({ pool: "ALL", source: "ALL", shortlistOnly: false }) },
+      { key: "omr", label: "REAL LEGO · OMR", val: byS.LDraw_OMR || 0, sub: `${s.omr_full_set_count || 0} full sets`, accent: "teal", action: () => setQuickFilter({ pool: "ALL", source: "LDraw_OMR", shortlistOnly: false }) },
+      { key: "st2b", label: "STABLETEXT2BRICK", val: byS.StableText2Brick || 0, sub: "MIT / BrickGPT", action: () => setQuickFilter({ pool: "ALL", source: "StableText2Brick", shortlistOnly: false }) },
+      { key: "proc", label: "PROCEDURAL", val: byS.procedural_compact || 0, sub: "Parametric 14-color", action: () => setQuickFilter({ pool: "ALL", source: "procedural_compact", shortlistOnly: false }) },
+      { key: "v1", label: "CASEBANK-V1 CORE", val: byP.casebank_v1 || 0, sub: "228 mothers → 384 tasks", action: () => setQuickFilter({ pool: "casebank_v1", source: "ALL", shortlistOnly: false }) },
+      { key: "v2", label: "CASEBANK-V2 RES.", val: byP.casebank_v2 || 0, sub: "49 dev + 48 heldout", action: () => setQuickFilter({ pool: "casebank_v2", source: "ALL", shortlistOnly: false }) },
+      { key: "star", label: "★ SHORTLISTED", val: state.shortlist.size, valId: "bp-stat-shortlist-val", sub: "Saved in browser", accent: "amber", action: () => setQuickFilter({ pool: "ALL", source: "ALL", shortlistOnly: true }) },
+    ];
+    strip.innerHTML = cards
+      .map(
+        (c) => `
+      <button type="button" class="bp-stat-card ${c.accent ? `accent-${c.accent}` : ""}" data-stat-key="${c.key}">
+        <span class="bp-stat-label">${c.label}</span>
+        <strong class="bp-stat-val" ${c.valId ? `id="${c.valId}"` : ""}>${Number(c.val).toLocaleString("en-US")}</strong>
+        <span class="bp-stat-sub">${c.sub}</span>
+      </button>`
+      )
+      .join("");
+    cards.forEach((c) => {
+      const btn = strip.querySelector(`[data-stat-key="${c.key}"]`);
+      if (btn) btn.onclick = c.action;
+    });
+  }
+
+  function setQuickFilter(patch) {
+    Object.assign(state.filters, patch);
+    syncControlsFromState();
+    applyFilters(true);
+  }
+
+  function syncControlsFromState() {
+    const f = state.filters;
+    document.querySelectorAll("#bp-pool-switch .seg-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.pool === f.pool);
+    });
+    document.querySelectorAll("#bp-source-switch .seg-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.source === f.source);
+    });
+    if ($("bp-mode")) $("bp-mode").value = f.mode;
+    if ($("bp-sort")) $("bp-sort").value = f.sort;
+    if ($("bp-search")) $("bp-search").value = f.search;
+    if ($("bp-flt-plates")) $("bp-flt-plates").checked = f.platesOnly;
+    if ($("bp-flt-so101")) $("bp-flt-so101").checked = f.so101Only;
+    if ($("bp-flt-fullset")) $("bp-flt-fullset").checked = f.fullSetOnly;
+    if ($("bp-flt-bimanual")) $("bp-flt-bimanual").checked = f.bimanualOnly;
+    if ($("bp-flt-shortlist")) $("bp-flt-shortlist").checked = f.shortlistOnly;
+  }
+
+  function applyFilters(resetPagination = true) {
+    const f = state.filters;
+    const q = f.search.trim().toLowerCase();
+
+    let list = state.blueprints.filter((b) => {
+      if (f.pool !== "ALL" && b.pool !== f.pool) return false;
+      if (f.source !== "ALL" && b.source !== f.source) return false;
+      if (f.mode !== "ALL" && b.import_mode !== f.mode) return false;
+      if (f.platesOnly && !b.has_plates) return false;
+      if (f.so101Only && !b.so101_feasible) return false;
+      if (f.fullSetOnly && !b.is_full_set) return false;
+      if (f.bimanualOnly && !b.bimanual_support) return false;
+      if (f.shortlistOnly && !state.shortlist.has(b.id)) return false;
+      if (q) {
+        const hay = [
+          b.id,
+          b.display_id,
+          b.title,
+          b.subtitle,
+          b.set_number,
+          b.set_title,
+          b.theme,
+          b.submodel,
+          b.family,
+          b.source_label,
+          b.import_mode,
+          ...(b.case_ids || []),
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const sourceOrder = {
+      LDraw_OMR: 0,
+      custom_design: 1,
+      StableText2Brick: 2,
+      procedural_compact: 3,
+      workbenchmark: 4,
+      "APEX-MR": 5,
+      freeze_v1_dev_train: 6,
+    };
+    const modeOrder = { omr_exact: 0, omr_dp_retiled: 1, omr_cuboid_core: 2, v1_adapted: 3, exact: 4, v1_original: 5 };
+
+    if (f.sort === "default") {
+      list.sort((a, b) => {
+        const sa = sourceOrder[a.source] ?? 9;
+        const sb = sourceOrder[b.source] ?? 9;
+        if (sa !== sb) return sa - sb;
+        if (a.is_full_set !== b.is_full_set) return a.is_full_set ? -1 : 1;
+        const ma = modeOrder[a.import_mode] ?? 9;
+        const mb = modeOrder[b.import_mode] ?? 9;
+        if (ma !== mb) return ma - mb;
+        return (b.pieces - a.pieces) || a.id.localeCompare(b.id);
+      });
+    } else if (f.sort === "pieces-desc") {
+      list.sort((a, b) => (b.pieces - a.pieces) || a.id.localeCompare(b.id));
+    } else if (f.sort === "pieces-asc") {
+      list.sort((a, b) => (a.pieces - b.pieces) || a.id.localeCompare(b.id));
+    } else if (f.sort === "cuboid-desc") {
+      list.sort((a, b) => ((b.cuboid_fraction ?? -1) - (a.cuboid_fraction ?? -1)) || (b.pieces - a.pieces));
+    } else if (f.sort === "year-desc") {
+      list.sort((a, b) => ((b.year ?? -1) - (a.year ?? -1)) || (b.pieces - a.pieces));
+    } else if (f.sort === "id") {
+      list.sort((a, b) => a.display_id.localeCompare(b.display_id));
+    }
+
+    state.filtered = list;
+    if (resetPagination) state.shownCount = 36;
+    renderGrid();
+  }
+
+  function renderGrid() {
+    const grid = $("bp-grid");
+    const countEl = $("bp-filter-count");
+    const moreWrap = $("bp-load-more-wrap");
+    const moreBtn = $("bp-btn-load-more");
+    if (!grid) return;
+
+    const total = state.filtered.length;
+    const shown = Math.min(total, state.shownCount);
+    if (countEl) {
+      countEl.textContent = `Showing ${shown.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} blueprints`;
+    }
+
+    if (!total) {
+      grid.innerHTML = `<div class="bp-loading-state">No blueprints match the active filters. Try clearing search or toggling off a chip.</div>`;
+      if (moreWrap) moreWrap.hidden = true;
+      return;
+    }
+
+    const slice = state.filtered.slice(0, shown);
+    grid.innerHTML = slice.map((b) => renderCardHtml(b)).join("");
+
+    // Render crisp isometric thumbnails and bind click handlers
+    const canvases = grid.querySelectorAll("canvas.bp-card-canvas");
+    canvases.forEach((canvas) => {
+      const bpId = canvas.dataset.bpId;
+      if (bpId && typeof window.renderBlueprintThumb === "function") {
+        const bpObj = decodeBlueprintGeometry(bpId);
+        window.renderBlueprintThumb(canvas, bpObj, { width: 320, height: 196 });
+      }
+    });
+
+    grid.querySelectorAll(".bp-card").forEach((card) => {
+      const bpId = card.dataset.bpId;
+      card.addEventListener("click", (e) => {
+        if (e.target.closest(".bp-star-btn")) return;
+        openModal(bpId);
+      });
+    });
+
+    grid.querySelectorAll(".bp-star-btn").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        toggleShortlist(btn.dataset.bpId);
+      });
+    });
+
+    if (moreWrap && moreBtn) {
+      const rem = total - shown;
+      moreWrap.hidden = rem <= 0;
+      if (rem > 0) {
+        const step = Math.min(36, rem);
+        moreBtn.textContent = `Load ${step} More (${rem.toLocaleString("en-US")} remaining)`;
+      }
+    }
+  }
+
+  function renderCardHtml(b) {
+    const starred = state.shortlist.has(b.id);
+    const modeInfo = MODE_META[b.import_mode] || { label: b.import_mode, cls: "bp-mode-std" };
+    const poolCls = b.pool === "casebank_v1" ? "pool-v1" : b.pool === "casebank_v2" ? "pool-v2" : "pool-10k";
+    const poolTxt = b.pool === "casebank_v1"
+      ? `v1 · ${b.split.replace("v1_", "")}`
+      : b.pool === "casebank_v2"
+        ? `v2 · ${b.split.replace("v2_", "")}`
+        : "10k Train";
+    const srcTxt = SOURCE_SHORT[b.source] || b.source_label || b.source;
+
+    const tags = [];
+    if (b.has_plates) tags.push(`<span class="bp-tag tag-plate">${b.plate_count} plates</span>`);
+    if (b.so101_feasible) tags.push(`<span class="bp-tag tag-so101">SO-101</span>`);
+    if (b.bimanual_support) tags.push(`<span class="bp-tag tag-bi">Bimanual</span>`);
+    if (b.cuboid_fraction != null) {
+      tags.push(`<span class="bp-tag tag-cuboid">${Math.round(b.cuboid_fraction * 100)}% cuboid</span>`);
+    }
+    if (b.source === "LDraw_OMR" && !b.is_full_set) {
+      tags.push(`<span class="bp-tag tag-frag">Sub-part</span>`);
+    }
+
+    const swatches = (b.colors || [])
+      .slice(0, 6)
+      .map((c) => `<span class="bp-swatch" style="background:${esc(c.hex)}" title="${esc(c.name)} ×${c.count}"></span>`)
+      .join("");
+
+    return `
+      <article class="bp-card" data-bp-id="${esc(b.id)}" tabindex="0" role="button" aria-label="Inspect blueprint ${esc(b.title)}">
+        <div class="bp-canvas-wrap">
+          <canvas class="bp-card-canvas" data-bp-id="${esc(b.id)}"></canvas>
+          <div class="bp-card-top-badges">
+            <span class="bp-pool-badge ${poolCls}">${esc(poolTxt)}</span>
+            <span class="bp-mode-badge ${modeInfo.cls}">${esc(modeInfo.label)}</span>
+          </div>
+          <button type="button" class="bp-star-btn ${starred ? "starred" : ""}" data-bp-id="${esc(b.id)}"
+            title="Toggle shortlist" aria-pressed="${starred ? "true" : "false"}">${starred ? "★" : "☆"}</button>
+          <div class="bp-card-bottom-overlay">
+            <span class="bp-pieces-pill mono">${b.pieces} pcs · ${b.layers}L</span>
+            <div class="bp-swatches">${swatches}</div>
+          </div>
+        </div>
+        <div class="bp-card-body">
+          <div class="bp-card-kicker">
+            <span class="bp-src-label ${b.source === "LDraw_OMR" ? "src-omr" : ""}">${esc(srcTxt)}</span>
+            <span class="bp-id-mini mono" title="${esc(b.display_id)}">${esc(b.display_id.length > 26 ? b.display_id.slice(0, 25) + "…" : b.display_id)}</span>
+          </div>
+          <h3 class="bp-card-title" title="${esc(b.title)}">${esc(b.title)}</h3>
+          <p class="bp-card-sub" title="${esc(b.subtitle || "")}">${esc(b.subtitle || "—")}</p>
+          ${tags.length ? `<div class="bp-card-tags">${tags.join("")}</div>` : ""}
+        </div>
+      </article>
+    `;
+  }
+
+  /* ==================== MODAL 5: 3D BLUEPRINT INSPECTOR ==================== */
+  function destroyViewer3d() {
+    if (state.viewer3d) {
+      try { state.viewer3d.destroy(); } catch (_) {}
+      state.viewer3d = null;
+    }
+  }
+
+  function openModal(bpId) {
+    const b = state.byId.get(bpId);
+    const modal = $("bp-modal");
+    if (!b || !modal) return;
+
+    state.openId = bpId;
+    modal.hidden = false;
+
+    const idxInFiltered = state.filtered.findIndex((x) => x.id === bpId);
+    if ($("bpm-pos")) {
+      $("bpm-pos").textContent = idxInFiltered >= 0 ? `${idxInFiltered + 1} / ${state.filtered.length}` : "";
+    }
+    if ($("bpm-kicker")) {
+      $("bpm-kicker").textContent = `${POOL_LABELS[b.pool] || b.pool} · ${b.source_label || b.source} · ${b.import_mode}`;
+    }
+    if ($("bpm-title")) $("bpm-title").textContent = b.title;
+    if ($("bpm-subtitle")) $("bpm-subtitle").textContent = b.subtitle || b.display_id;
+
+    const starBtn = $("bpm-star");
+    if (starBtn) {
+      const on = state.shortlist.has(bpId);
+      starBtn.classList.toggle("starred", on);
+      starBtn.textContent = on ? "★ Shortlisted" : "☆ Shortlist";
+    }
+
+    const bpGeom = decodeBlueprintGeometry(bpId);
+    const bricks = bpGeom.bricks || [];
+    const maxLayer = Math.max(0, ...bricks.map((x) => Math.floor(x.layer ?? 0)));
+
+    // Layer & Explode controls
+    const layerSlider = $("bpm-layer");
+    const layerVal = $("bpm-layer-val");
+    const explodeSlider = $("bpm-explode");
+    const explodeVal = $("bpm-explode-val");
+    const inspEl = $("bpm-brick-info");
+
+    if (layerSlider) {
+      layerSlider.max = String(maxLayer);
+      layerSlider.value = String(maxLayer);
+    }
+    if (layerVal) layerVal.textContent = `L0–L${maxLayer} (${bricks.length} pcs)`;
+    if (explodeSlider) explodeSlider.value = "0";
+    if (explodeVal) explodeVal.textContent = "0%";
+    if (inspEl) inspEl.textContent = "Click any brick in the 3D canvas to inspect its part type, stud center, layer & color.";
+
+    // Initialize interactive 3D CAD viewer
+    destroyViewer3d();
+    const canvas3d = $("bpm-canvas-3d");
+    const canvas2d = $("bpm-canvas-2d");
+    if (canvas3d && typeof window.CodebrickBlueprint3D === "function") {
+      state.viewer3d = new window.CodebrickBlueprint3D(canvas3d, {
+        autoRotate: state.autoSpin,
+        rotateSpeed: 0.24,
+        showHud: true,
+        onBrickSelect: (brk) => {
+          if (!inspEl) return;
+          if (!brk) {
+            inspEl.textContent = "Click any brick in the 3D canvas to inspect its part type, stud center, layer & color.";
+            return;
+          }
+          inspEl.innerHTML =
+            `<strong>${esc(brk.type)}</strong> · color <code>${esc(brk.colorName)}</code> · ` +
+            `studs <code>${brk.w}×${brk.h}</code> · ` +
+            `<code>z=${brk.zPlates}..${brk.zPlates + brk.heightPlates}p</code> (Layer ${brk.layer})`;
+        },
+      });
+      state.viewer3d.setBlueprint(bpGeom);
+    }
+
+    const redraw2d = (ml) => {
+      if (canvas2d && typeof window.drawTopDownBlueprint === "function") {
+        window.drawTopDownBlueprint(canvas2d, bpGeom, ml, [], false);
+      }
+    };
+    redraw2d(maxLayer);
+
+    if (layerSlider) {
+      layerSlider.oninput = () => {
+        const ml = Number(layerSlider.value);
+        const visCount = bricks.filter((x) => Math.floor(x.layer ?? 0) <= ml).length;
+        if (layerVal) layerVal.textContent = `L0–L${ml} (${visCount}/${bricks.length} pcs)`;
+        state.viewer3d?.setMaxLayer?.(ml);
+        redraw2d(ml);
+      };
+    }
+    if (explodeSlider) {
+      explodeSlider.oninput = () => {
+        const v = Number(explodeSlider.value) / 100;
+        if (explodeVal) explodeVal.textContent = `${explodeSlider.value}%`;
+        state.viewer3d?.setExploded?.(v);
+      };
+    }
+
+    // Metadata panel
+    renderModalMeta(b, bpGeom);
+    // Part BOM panel
+    renderModalBom(bricks);
+  }
+
+  function renderModalMeta(b, bpGeom) {
+    const el = $("bpm-meta");
+    if (!el) return;
+    const rows = [
+      ["Blueprint ID", `<code class="mono">${esc(b.display_id)}</code>`],
+      ["Pool / Split", `${esc(POOL_LABELS[b.pool] || b.pool)} · <span class="mono">${esc(b.split)}</span>`],
+      ["Source", esc(b.source_label || b.source)],
+      ["Import Mode", `<code class="mono">${esc(b.import_mode)}</code>`],
+      ["Dimensions", `${b.pieces} pcs · ${b.layers} layers · ${b.plate_count} thin plates · Plate ${(bpGeom.baseplate_studs || [20, 20]).join("×")}`],
+    ];
+    if (b.set_number) {
+      rows.push(["Real LEGO Set", `<strong>${esc(b.set_number)}</strong>${b.set_title ? ` — ${esc(b.set_title)}` : ""}`]);
+    }
+    if (b.theme || b.year) {
+      rows.push(["Theme / Year", `${esc(b.theme || "—")}${b.year ? ` (${b.year})` : ""}`]);
+    }
+    if (b.submodel) {
+      rows.push(["LDraw Submodel", `<code class="mono">${esc(b.submodel)}</code> (${b.is_full_set ? "Full/Semantic" : "Sub-part"})`]);
+    }
+    if (b.cuboid_fraction != null) {
+      const pct = (b.cuboid_fraction * 100).toFixed(1);
+      const leaves = b.total_source_leaves != null ? ` (${b.total_source_leaves} source leaves)` : "";
+      rows.push(["Cuboid Fidelity", `<strong>${pct}%</strong> retained${leaves}`]);
+    }
+    if (b.family) {
+      rows.push(["Family / Category", esc(b.family)]);
+    }
+    if (b.case_ids && b.case_ids.length) {
+      rows.push(["Casebank-v1 Tasks", b.case_ids.map((cid) => `<span class="bp-tag tag-so101 mono">${esc(cid)}</span>`).join(" ")]);
+    }
+    if (b.color_policy) {
+      rows.push(["Color Policy", `<code class="mono">${esc(b.color_policy)}</code>`]);
+    }
+    if (b.license) {
+      rows.push(["License", esc(b.license)]);
+    }
+
+    const embBadges = [
+      `<span class="bp-emb-pill ${b.panda_feasible ? "ok" : "no"}">Panda Single: ${b.panda_feasible ? "✓" : "✕"}</span>`,
+      `<span class="bp-emb-pill ${b.so101_feasible ? "ok" : "no"}">SO-101: ${b.so101_feasible ? "✓" : "✕"}</span>`,
+      `<span class="bp-emb-pill ${b.dual_feasible ? "ok" : "no"}">Dual-Arm: ${b.dual_feasible ? "✓" : "✕"}</span>`,
+      b.bimanual_support ? `<span class="bp-emb-pill warn">Requires Bimanual Active Support</span>` : "",
+    ].join("");
+
+    el.innerHTML = `
+      <div class="bpm-emb-row">${embBadges}</div>
+      <dl class="bpm-dl">
+        ${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}
+      </dl>
+    `;
+  }
+
+  function renderModalBom(bricks) {
+    const el = $("bpm-bom");
+    if (!el) return;
+    const counts = new Map();
+    const colorMap = window.BRICK_COLORS || {};
+    for (const b of bricks) {
+      const key = `${b.type}|${b.color}`;
+      const cur = counts.get(key) || { type: b.type, color: b.color, hex: colorMap[b.color] || "#94a3b8", count: 0 };
+      cur.count += 1;
+      counts.set(key, cur);
+    }
+    const items = [...counts.values()].sort((a, b) => b.count - a.count || a.type.localeCompare(b.type));
+    el.innerHTML = items
+      .map(
+        (it) => `
+      <div class="bp-bom-item">
+        <span class="bp-swatch lg" style="background:${esc(it.hex)}"></span>
+        <span class="bp-bom-type mono">${esc(it.type)}</span>
+        <span class="bp-bom-col">${esc(it.color)}</span>
+        <strong class="bp-bom-qty mono">×${it.count}</strong>
+      </div>`
+      )
+      .join("");
+  }
+
+  function stepModal(delta) {
+    if (!state.openId || !state.filtered.length) return;
+    const idx = state.filtered.findIndex((x) => x.id === state.openId);
+    if (idx < 0) return;
+    const nextIdx = (idx + delta + state.filtered.length) % state.filtered.length;
+    openModal(state.filtered[nextIdx].id);
+  }
+
+  function closeModal() {
+    const modal = $("bp-modal");
+    if (modal) modal.hidden = true;
+    state.openId = null;
+    destroyViewer3d();
+  }
+
+  function bindEvents() {
+    if (state.bound) return;
+    state.bound = true;
+
+    loadShortlist();
+    updateShortlistBadge();
+
+    document.querySelectorAll("#bp-pool-switch .seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.filters.pool = btn.dataset.pool || "ALL";
+        syncControlsFromState();
+        applyFilters(true);
+      });
+    });
+
+    document.querySelectorAll("#bp-source-switch .seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.filters.source = btn.dataset.source || "ALL";
+        syncControlsFromState();
+        applyFilters(true);
+      });
+    });
+
+    if ($("bp-mode")) {
+      $("bp-mode").addEventListener("change", (e) => {
+        state.filters.mode = e.target.value;
+        applyFilters(true);
+      });
+    }
+    if ($("bp-sort")) {
+      $("bp-sort").addEventListener("change", (e) => {
+        state.filters.sort = e.target.value;
+        applyFilters(true);
+      });
+    }
+    if ($("bp-search")) {
+      let t = null;
+      $("bp-search").addEventListener("input", (e) => {
+        clearTimeout(t);
+        t = setTimeout(() => {
+          state.filters.search = e.target.value;
+          applyFilters(true);
+        }, 120);
+      });
+    }
+
+    const bindChk = (id, key) => {
+      const el = $(id);
+      if (!el) return;
+      el.addEventListener("change", () => {
+        state.filters[key] = el.checked;
+        applyFilters(true);
+      });
+    };
+    bindChk("bp-flt-plates", "platesOnly");
+    bindChk("bp-flt-so101", "so101Only");
+    bindChk("bp-flt-fullset", "fullSetOnly");
+    bindChk("bp-flt-bimanual", "bimanualOnly");
+    bindChk("bp-flt-shortlist", "shortlistOnly");
+
+    if ($("bp-btn-load-more")) {
+      $("bp-btn-load-more").addEventListener("click", () => {
+        state.shownCount += 36;
+        renderGrid();
+      });
+    }
+    if ($("bp-btn-reset")) {
+      $("bp-btn-reset").addEventListener("click", () => {
+        Object.assign(state.filters, {
+          pool: "ALL",
+          source: "ALL",
+          mode: "ALL",
+          search: "",
+          sort: "default",
+          platesOnly: false,
+          so101Only: false,
+          fullSetOnly: false,
+          bimanualOnly: false,
+          shortlistOnly: false,
+        });
+        syncControlsFromState();
+        applyFilters(true);
+      });
+    }
+    if ($("bp-export-shortlist")) {
+      $("bp-export-shortlist").addEventListener("click", exportShortlistJson);
+    }
+
+    // Modal controls
+    if ($("bpm-close")) $("bpm-close").addEventListener("click", closeModal);
+    if ($("bp-modal")) {
+      $("bp-modal").addEventListener("click", (e) => {
+        if (e.target === $("bp-modal")) closeModal();
+      });
+    }
+    if ($("bpm-prev")) $("bpm-prev").addEventListener("click", () => stepModal(-1));
+    if ($("bpm-next")) $("bpm-next").addEventListener("click", () => stepModal(1));
+    if ($("bpm-star")) $("bpm-star").addEventListener("click", () => toggleShortlist(state.openId));
+
+    document.querySelectorAll("#bpm-cam-bar button[data-cam]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.viewer3d?.setCameraPreset?.(btn.dataset.cam);
+      });
+    });
+    if ($("bpm-spin")) {
+      $("bpm-spin").addEventListener("click", () => {
+        state.autoSpin = !state.autoSpin;
+        $("bpm-spin").classList.toggle("btn-glow", state.autoSpin);
+        $("bpm-spin").classList.toggle("btn-ghost", !state.autoSpin);
+        if (state.viewer3d) {
+          state.viewer3d.autoRotate = state.autoSpin;
+          state.viewer3d._needsRedraw = true;
+        }
+      });
+    }
+
+    window.addEventListener("keydown", (e) => {
+      const modal = $("bp-modal");
+      if (!modal || modal.hidden) return;
+      if (e.key === "Escape") {
+        closeModal();
+        return;
+      }
+      if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        stepModal(-1);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        stepModal(1);
+      } else if (e.key.toLowerCase() === "s") {
+        toggleShortlist(state.openId);
+      }
+    });
+  }
+
+  function onActivate(openId) {
+    bindEvents();
+    if (openId) {
+      if (state.loaded && state.byId.has(openId)) openModal(openId);
+      else state.pendingOpenId = openId;
+    }
+    ensureLoaded();
+  }
+
+  window.CodebrickBlueprintsTab = {
+    onActivate,
+    openModal,
+    closeModal,
+  };
+})();

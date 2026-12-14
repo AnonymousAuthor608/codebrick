@@ -92,6 +92,8 @@
       return "./data/bootstrap.json";
     }
     if (clean === "/api/cases") return "./data/cases.json";
+    if (clean === "/api/blueprints") return "./data/blueprints.json";
+    if (clean === "/api/blueprints_geom") return "./data/blueprints_geom.json";
     if (clean.startsWith("/api/case/")) {
       const cid = decodeURIComponent(clean.slice("/api/case/".length)).replace(/\/+$/, "");
       return `./data/cases/${encodeURIComponent(cid)}.json`;
@@ -204,6 +206,7 @@
     }
 
     if (tab === "casebank" && !state.cases.length) loadCases();
+    if (tab === "blueprints") window.CodebrickBlueprintsTab?.onActivate?.();
     if (tab === "live") refreshLive(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -2946,6 +2949,7 @@
         if ($("cmd-modal")) $("cmd-modal").hidden = true;
         if ($("lightbox-modal")) $("lightbox-modal").hidden = true;
         if ($("case-modal")) $("case-modal").hidden = true;
+        window.CodebrickBlueprintsTab?.closeModal?.();
         stopReplay();
         if ($("run-modal")) $("run-modal").hidden = true;
         state.openRunId = null;
@@ -2994,9 +2998,15 @@
 
   async function boot() {
     bindEvents();
-    const initialTab = location.hash.replace("#", "");
+    const rawHash = location.hash.replace("#", "");
+    const [initialTab, initialSub] = rawHash.split("/");
     await loadBootstrap(false);
-    if (["overview", "casebank", "live"].includes(initialTab)) switchTab(initialTab);
+    if (["overview", "casebank", "blueprints", "live"].includes(initialTab)) {
+      switchTab(initialTab);
+      if (initialTab === "blueprints" && initialSub) {
+        window.CodebrickBlueprintsTab?.onActivate?.(decodeURIComponent(initialSub));
+      }
+    }
     if (!IS_STATIC) {
       state.pollTimer = setInterval(() => {
         if (state.tab === "live") refreshSystem();

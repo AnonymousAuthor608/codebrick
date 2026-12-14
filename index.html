@@ -26,6 +26,9 @@
         <button class="nav-tab" data-tab="casebank" role="tab" aria-selected="false">
           Casebank Explorer <span class="tab-pill" id="tab-case-count">384</span>
         </button>
+        <button class="nav-tab" data-tab="blueprints" role="tab" aria-selected="false">
+          Blueprint Library <span class="tab-pill" id="tab-bp-count">1,656</span>
+        </button>
         <button class="nav-tab" data-tab="live" role="tab" aria-selected="false">
           <span class="live-dot-mini" id="nav-live-dot"></span>
           Live &amp; Archive <span class="tab-pill" id="tab-live-count">0</span>
@@ -515,6 +518,84 @@
       </div>
     </section>
 
+    <!-- ==================== TAB 2B: UNIFIED BLUEPRINT LIBRARY (1,656) ==================== -->
+    <section id="view-blueprints" class="view">
+      <div class="bp-lib-header">
+        <div>
+          <span class="sec-kicker">UNIFIED CANONICAL BLUEPRINT CORPUS · REAL-TIME 3D CAD REVIEW</span>
+          <h2>Blueprint Library</h2>
+          <p class="bp-lib-desc">
+            Inspect every compiled mother blueprint across the <strong>10k Train Pool (1,331)</strong>,
+            <strong>Casebank-v2 Reserved (97)</strong>, and <strong>Casebank-v1 Core (228)</strong> — including all
+            <strong>229 Real LEGO (LDraw OMR)</strong> adaptations. Click any card for 360° interactive 3D exploded CAD,
+            layer slicing, 2D floorplan, and BOM; click <strong>☆</strong> to build and export a review shortlist.
+          </p>
+        </div>
+        <div class="bp-lib-actions">
+          <button type="button" class="btn btn-sm btn-glow" id="bp-export-shortlist">Export ★ (0)</button>
+          <button type="button" class="btn btn-sm btn-ghost" id="bp-btn-reset">Reset Filters</button>
+        </div>
+      </div>
+
+      <div class="bp-stats-strip" id="bp-stats-strip"></div>
+
+      <div class="filter-bar">
+        <div class="filter-row">
+          <div class="segmented" id="bp-pool-switch">
+            <button class="seg-btn active" data-pool="ALL" type="button">All Pools</button>
+            <button class="seg-btn" data-pool="10k_train" type="button">10k Train (1,331)</button>
+            <button class="seg-btn" data-pool="casebank_v2" type="button">Casebank-v2 (97)</button>
+            <button class="seg-btn" data-pool="casebank_v1" type="button">Casebank-v1 (228)</button>
+          </div>
+
+          <div class="segmented" id="bp-source-switch">
+            <button class="seg-btn active" data-source="ALL" type="button">All Sources</button>
+            <button class="seg-btn" data-source="LDraw_OMR" type="button">Real LEGO · OMR</button>
+            <button class="seg-btn" data-source="StableText2Brick" type="button">ST2B</button>
+            <button class="seg-btn" data-source="procedural_compact" type="button">Procedural</button>
+            <button class="seg-btn" data-source="workbenchmark" type="button">WorkBenchMark</button>
+            <button class="seg-btn" data-source="custom_design" type="button">Custom</button>
+            <button class="seg-btn" data-source="freeze_v1_dev_train" type="button">v1 Dev</button>
+            <button class="seg-btn" data-source="APEX-MR" type="button">APEX-MR</button>
+          </div>
+        </div>
+
+        <div class="filter-row">
+          <input type="search" id="bp-search" class="input-search" placeholder="Search LEGO set # (6364-1, 10270-1), title, theme, submodel, family, ID…">
+          <select id="bp-mode" class="select-input" aria-label="Import mode">
+            <option value="ALL">All Import Modes</option>
+            <option value="omr_exact">omr_exact (100% lossless)</option>
+            <option value="omr_dp_retiled">omr_dp_retiled (DP retiled)</option>
+            <option value="omr_cuboid_core">omr_cuboid_core (Cuboid core)</option>
+            <option value="exact">exact (Native)</option>
+            <option value="v1_adapted">v1_adapted</option>
+            <option value="v1_original">v1_original</option>
+          </select>
+          <select id="bp-sort" class="select-input" aria-label="Sort blueprints">
+            <option value="default">Sort: Real LEGO First</option>
+            <option value="pieces-desc">Pieces: High → Low</option>
+            <option value="pieces-asc">Pieces: Low → High</option>
+            <option value="cuboid-desc">Cuboid Retention ↓</option>
+            <option value="year-desc">LEGO Set Year ↓</option>
+            <option value="id">ID (A → Z)</option>
+          </select>
+
+          <label class="chip-toggle"><input type="checkbox" id="bp-flt-fullset"><span>Full Sets Only</span></label>
+          <label class="chip-toggle"><input type="checkbox" id="bp-flt-plates"><span>Thin Plates</span></label>
+          <label class="chip-toggle"><input type="checkbox" id="bp-flt-so101"><span>SO-101</span></label>
+          <label class="chip-toggle"><input type="checkbox" id="bp-flt-bimanual"><span>Bimanual</span></label>
+          <label class="chip-toggle chip-star"><input type="checkbox" id="bp-flt-shortlist"><span>★ Shortlisted (<span id="bp-shortlist-count">0</span>)</span></label>
+
+          <span class="filter-count mono" id="bp-filter-count">Loading…</span>
+        </div>
+      </div>
+
+      <div class="bp-grid" id="bp-grid"></div>
+      <div class="load-more-wrap" id="bp-load-more-wrap" hidden>
+        <button class="btn btn-ghost" id="bp-btn-load-more" type="button">Load More Blueprints</button>
+      </div>
+    </section>
+
     <!-- ==================== TAB 3: LIVE BROADCAST & ARCHIVE ==================== -->
     <section id="view-live" class="view">
       <div class="broadcast-wall">
@@ -827,9 +908,78 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL 5: 3D BLUEPRINT LIBRARY INSPECTOR ==================== -->
+  <div class="modal-backdrop" id="bp-modal" hidden>
+    <div class="modal-dialog modal-xl" role="dialog" aria-modal="true" aria-labelledby="bpm-title">
+      <div class="modal-header">
+        <div>
+          <span class="sec-kicker" id="bpm-kicker">BLUEPRINT INSPECTOR</span>
+          <h2 id="bpm-title">Blueprint</h2>
+          <div class="bpm-sub" id="bpm-subtitle"></div>
+        </div>
+        <div class="bpm-head-actions">
+          <span class="mono bpm-pos" id="bpm-pos"></span>
+          <button type="button" class="btn btn-sm btn-ghost" id="bpm-prev" title="Previous blueprint (←)">← Prev</button>
+          <button type="button" class="btn btn-sm btn-ghost" id="bpm-next" title="Next blueprint (→)">Next →</button>
+          <button type="button" class="btn btn-sm btn-ghost bpm-star-btn" id="bpm-star" title="Toggle shortlist (S)">☆ Shortlist</button>
+          <button class="icon-close" id="bpm-close" type="button" aria-label="Close modal">✕</button>
+        </div>
+      </div>
+
+      <div class="modal-body bpm-layout">
+        <div class="bpm-stage-col">
+          <div class="bpm-toolbar">
+            <div class="bpm-cam-bar" id="bpm-cam-bar">
+              <button type="button" class="btn btn-sm btn-ghost" data-cam="iso">Iso</button>
+              <button type="button" class="btn btn-sm btn-ghost" data-cam="front">Front</button>
+              <button type="button" class="btn btn-sm btn-ghost" data-cam="side">Side</button>
+              <button type="button" class="btn btn-sm btn-ghost" data-cam="top">Top</button>
+              <button type="button" class="btn btn-sm btn-glow" id="bpm-spin">⟳ Spin</button>
+            </div>
+            <div class="bpm-sliders">
+              <label class="bpm-slider-lbl">
+                <span>Layer</span>
+                <input type="range" id="bpm-layer" min="0" max="10" value="10">
+                <span class="mono" id="bpm-layer-val">All</span>
+              </label>
+              <label class="bpm-slider-lbl">
+                <span>Explode</span>
+                <input type="range" id="bpm-explode" min="0" max="100" value="0">
+                <span class="mono" id="bpm-explode-val">0%</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="bpm-canvas-3d-wrap">
+            <canvas id="bpm-canvas-3d" width="760" height="500"></canvas>
+          </div>
+          <div class="bpm-brick-info" id="bpm-brick-info">Click any brick in the 3D canvas to inspect its part type, stud center, layer &amp; color.</div>
+        </div>
+
+        <div class="bpm-side-col">
+          <div class="bpm-panel">
+            <h3>Provenance &amp; Specification</h3>
+            <div id="bpm-meta"></div>
+          </div>
+          <div class="bpm-panel">
+            <h3>2D Top-Down Floorplan</h3>
+            <div class="bpm-2d-wrap">
+              <canvas id="bpm-canvas-2d" width="320" height="320"></canvas>
+            </div>
+          </div>
+          <div class="bpm-panel">
+            <h3>Bill of Materials (BOM)</h3>
+            <div class="bp-bom-list" id="bpm-bom"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" hidden></div>
   <script>window.CODEBRICK_STATIC_MODE = true;</script>
   <script src="./blueprint3d.js"></script>
+  <script src="./blueprints_tab.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>
