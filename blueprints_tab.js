@@ -7,14 +7,18 @@
   const STORAGE_KEY = "codebrick_bp_shortlist_v1";
 
   const POOL_LABELS = {
+    crafted_microset: "Crafted Micro-Set",
     omr_hd: "Real LEGO HD",
+    st2b_hd: "ST2B HD (19 Classes)",
     "10k_train": "10k Train Pool",
     casebank_v2: "Casebank-v2",
     casebank_v1: "Casebank-v1",
   };
 
   const SOURCE_SHORT = {
+    crafted_microset: "Crafted Micro-Set",
     LDraw_OMR: "Real LEGO · OMR",
+    st2b_hd: "ST2B HD",
     StableText2Brick: "StableText2Brick",
     procedural_compact: "Procedural",
     workbenchmark: "WorkBenchMark",
@@ -51,6 +55,7 @@
       mode: "ALL",
       search: "",
       sort: "default",
+      goldOnly: true,
       platesOnly: false,
       so101Only: false,
       fullSetOnly: false,
@@ -236,7 +241,7 @@
     state.loading = true;
     const grid = $("bp-grid");
     if (grid) {
-      grid.innerHTML = `<div class="bp-loading-state">Loading 1,656 compiled blueprints &amp; 3D CAD geometries…</div>`;
+      grid.innerHTML = `<div class="bp-loading-state">Loading compiled blueprints &amp; 3D CAD geometries…</div>`;
     }
     try {
       const idxUrl = IS_STATIC ? "./data/blueprints.json" : "/api/blueprints";
@@ -281,13 +286,13 @@
     const byP = s.by_pool || {};
     const byS = s.by_source || {};
     const cards = [
-      { key: "all", label: "ALL BLUEPRINTS", val: s.total || 0, sub: "4 unified pools", action: () => setQuickFilter({ pool: "ALL", source: "ALL", shortlistOnly: false }) },
-      { key: "omr_hd", label: "REAL LEGO HD", val: byP.omr_hd || 0, sub: "True RGB · Tile/Round/Slope", accent: "teal", action: () => setQuickFilter({ pool: "omr_hd", source: "ALL", shortlistOnly: false }) },
-      { key: "st2b", label: "STABLETEXT2BRICK", val: byS.StableText2Brick || 0, sub: "MIT / BrickGPT", action: () => setQuickFilter({ pool: "ALL", source: "StableText2Brick", shortlistOnly: false }) },
-      { key: "proc", label: "PROCEDURAL", val: byS.procedural_compact || 0, sub: "Parametric 14-color", action: () => setQuickFilter({ pool: "ALL", source: "procedural_compact", shortlistOnly: false }) },
-      { key: "v1", label: "CASEBANK-V1 CORE", val: byP.casebank_v1 || 0, sub: "228 mothers → 384 tasks", action: () => setQuickFilter({ pool: "casebank_v1", source: "ALL", shortlistOnly: false }) },
-      { key: "v2", label: "CASEBANK-V2 RES.", val: byP.casebank_v2 || 0, sub: "49 dev + 48 heldout", action: () => setQuickFilter({ pool: "casebank_v2", source: "ALL", shortlistOnly: false }) },
-      { key: "star", label: "★ SHORTLISTED", val: state.shortlist.size, valId: "bp-stat-shortlist-val", sub: "Saved in browser", accent: "amber", action: () => setQuickFilter({ pool: "ALL", source: "ALL", shortlistOnly: true }) },
+      { key: "gold", label: "★ GOLD CURATED", val: s.gold_count || 0, sub: "Quality Gate passed", accent: "amber", action: () => setQuickFilter({ pool: "ALL", source: "ALL", goldOnly: true, shortlistOnly: false }) },
+      { key: "omr_hd", label: "REAL LEGO HD", val: s.gold_omr_hd_count || byP.omr_hd || 0, sub: `Gold (${byP.omr_hd || 0} total OMR)`, accent: "teal", action: () => setQuickFilter({ pool: "omr_hd", source: "ALL", goldOnly: true, shortlistOnly: false }) },
+      { key: "st2b_hd", label: "ST2B HD · 19 CLS", val: byP.st2b_hd || 0, sub: "Tile/Slope/Glass finished", accent: "teal", action: () => setQuickFilter({ pool: "st2b_hd", source: "ALL", goldOnly: true, shortlistOnly: false }) },
+      { key: "crafted", label: "CRAFTED MICRO-SETS", val: byP.crafted_microset || 0, sub: "Hand-crafted iconic", accent: "teal", action: () => setQuickFilter({ pool: "crafted_microset", source: "ALL", goldOnly: true, shortlistOnly: false }) },
+      { key: "v1", label: "CASEBANK-V1 CORE", val: byP.casebank_v1 || 0, sub: "228 mothers → 384 tasks", action: () => setQuickFilter({ pool: "casebank_v1", source: "ALL", goldOnly: false, shortlistOnly: false }) },
+      { key: "all", label: "ALL ARCHIVE", val: s.total || 0, sub: "6 unified pools", action: () => setQuickFilter({ pool: "ALL", source: "ALL", goldOnly: false, shortlistOnly: false }) },
+      { key: "star", label: "★ SHORTLISTED", val: state.shortlist.size, valId: "bp-stat-shortlist-val", sub: "Saved in browser", accent: "amber", action: () => setQuickFilter({ pool: "ALL", source: "ALL", goldOnly: false, shortlistOnly: true }) },
     ];
     strip.innerHTML = cards
       .map(
@@ -322,6 +327,7 @@
     if ($("bp-mode")) $("bp-mode").value = f.mode;
     if ($("bp-sort")) $("bp-sort").value = f.sort;
     if ($("bp-search")) $("bp-search").value = f.search;
+    if ($("bp-flt-gold")) $("bp-flt-gold").checked = f.goldOnly;
     if ($("bp-flt-plates")) $("bp-flt-plates").checked = f.platesOnly;
     if ($("bp-flt-so101")) $("bp-flt-so101").checked = f.so101Only;
     if ($("bp-flt-fullset")) $("bp-flt-fullset").checked = f.fullSetOnly;
@@ -337,6 +343,7 @@
       if (f.pool !== "ALL" && b.pool !== f.pool) return false;
       if (f.source !== "ALL" && b.source !== f.source) return false;
       if (f.mode !== "ALL" && b.import_mode !== f.mode) return false;
+      if (f.goldOnly && b.quality_tier !== "gold") return false;
       if (f.platesOnly && !b.has_plates) return false;
       if (f.so101Only && !b.so101_feasible) return false;
       if (f.fullSetOnly && !b.is_full_set) return false;
@@ -384,20 +391,36 @@
       exact: 6,
       v1_original: 7,
     };
-    const poolOrder = { omr_hd: 0, casebank_v1: 1, casebank_v2: 2, "10k_train": 3 };
+    const poolOrder = { crafted_microset: 0, omr_hd: 1, st2b_hd: 2, casebank_v1: 3, casebank_v2: 4, "10k_train": 5 };
 
     if (f.sort === "default") {
+      // Interleave ST2B-HD categories (Car, Bus, Piano, Chair, Guitar, Tower...) so page 1 showcases all 19 classes!
+      const st2bByCls = new Map();
+      for (const item of list) {
+        if (item.pool === "st2b_hd") {
+          const cls = (item.title || "").split(" · ")[0] || "Other";
+          if (!st2bByCls.has(cls)) st2bByCls.set(cls, []);
+          st2bByCls.get(cls).push(item);
+        }
+      }
+      const st2bRank = new Map();
+      for (const [, arr] of st2bByCls) {
+        arr.sort((x, y) => ((y.quality_score || 0) - (x.quality_score || 0)) || (y.pieces - x.pieces));
+        arr.forEach((it, idx) => st2bRank.set(it.id, idx));
+      }
       list.sort((a, b) => {
+        const qa = a.quality_tier === "gold" ? 0 : a.quality_tier === "silver" ? 1 : 2;
+        const qb = b.quality_tier === "gold" ? 0 : b.quality_tier === "silver" ? 1 : 2;
+        if (qa !== qb) return qa - qb;
         const pa = poolOrder[a.pool] ?? 9;
         const pb = poolOrder[b.pool] ?? 9;
         if (pa !== pb) return pa - pb;
-        const sa = sourceOrder[a.source] ?? 9;
-        const sb = sourceOrder[b.source] ?? 9;
-        if (sa !== sb) return sa - sb;
-        if (a.is_full_set !== b.is_full_set) return a.is_full_set ? -1 : 1;
-        const ma = modeOrder[a.import_mode] ?? 9;
-        const mb = modeOrder[b.import_mode] ?? 9;
-        if (ma !== mb) return ma - mb;
+        if (a.pool === "st2b_hd" && b.pool === "st2b_hd") {
+          const ra = st2bRank.get(a.id) ?? 999;
+          const rb = st2bRank.get(b.id) ?? 999;
+          if (ra !== rb) return ra - rb;
+        }
+        if ((b.quality_score || 0) !== (a.quality_score || 0)) return (b.quality_score || 0) - (a.quality_score || 0);
         return (b.pieces - a.pieces) || a.id.localeCompare(b.id);
       });
     } else if (f.sort === "pieces-desc") {
@@ -476,18 +499,28 @@
 
   function renderCardHtml(b) {
     const starred = state.shortlist.has(b.id);
-    const modeInfo = MODE_META[b.import_mode] || { label: b.import_mode, cls: "bp-mode-std" };
-    const poolCls = b.pool === "omr_hd" ? "pool-hd" : b.pool === "casebank_v1" ? "pool-v1" : b.pool === "casebank_v2" ? "pool-v2" : "pool-10k";
-    const poolTxt = b.pool === "omr_hd"
-      ? "Real LEGO HD"
-      : b.pool === "casebank_v1"
-        ? `v1 · ${b.split.replace("v1_", "")}`
-        : b.pool === "casebank_v2"
-          ? `v2 · ${b.split.replace("v2_", "")}`
-          : "10k Train";
+    const modeInfo =
+      b.pool === "crafted_microset"
+        ? { label: "Hand-Crafted HD", cls: "bp-mode-exact" }
+        : b.pool === "st2b_hd"
+        ? { label: "HD Finished", cls: "bp-mode-exact" }
+        : MODE_META[b.import_mode] || { label: b.import_mode, cls: "bp-mode-std" };
+    const poolCls =
+      b.pool === "crafted_microset" ? "pool-crafted"
+      : b.pool === "omr_hd" ? "pool-hd"
+      : b.pool === "st2b_hd" ? "pool-st2bhd"
+      : b.pool === "casebank_v1" ? "pool-v1"
+      : b.pool === "casebank_v2" ? "pool-v2" : "pool-10k";
+    const poolTxt =
+      b.pool === "crafted_microset" ? "Crafted"
+      : b.pool === "omr_hd" ? "Real LEGO HD"
+      : b.pool === "st2b_hd" ? "ST2B HD"
+      : b.pool === "casebank_v1" ? `v1 · ${b.split.replace("v1_", "")}`
+      : b.pool === "casebank_v2" ? `v2 · ${b.split.replace("v2_", "")}` : "10k Train";
     const srcTxt = SOURCE_SHORT[b.source] || b.source_label || b.source;
 
     const tags = [];
+    if (b.quality_tier === "gold") tags.push(`<span class="bp-tag tag-gold">GOLD ${b.quality_score || ""}</span>`);
     if (b.has_slopes) tags.push(`<span class="bp-tag tag-so101">Slopes</span>`);
     if (b.has_rounds) tags.push(`<span class="bp-tag tag-plate">Rounds</span>`);
     if (b.has_tiles) tags.push(`<span class="bp-tag tag-bi">Tiles</span>`);
@@ -790,6 +823,7 @@
         applyFilters(true);
       });
     };
+    bindChk("bp-flt-gold", "goldOnly");
     bindChk("bp-flt-plates", "platesOnly");
     bindChk("bp-flt-so101", "so101Only");
     bindChk("bp-flt-fullset", "fullSetOnly");
@@ -810,6 +844,7 @@
           mode: "ALL",
           search: "",
           sort: "default",
+          goldOnly: true,
           platesOnly: false,
           so101Only: false,
           fullSetOnly: false,
@@ -874,6 +909,15 @@
 
   function onActivate(openId) {
     bindEvents();
+    const qs = new URLSearchParams(location.search);
+    if (qs.get("pool")) {
+      state.filters.pool = qs.get("pool");
+      syncControlsFromState();
+    }
+    if (qs.get("gold") === "0") {
+      state.filters.goldOnly = false;
+      syncControlsFromState();
+    }
     if (openId) {
       if (state.loaded && state.byId.has(openId)) openModal(openId);
       else state.pendingOpenId = openId;

@@ -3087,7 +3087,9 @@ html, body {
   backdrop-filter: blur(6px);
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
+.bp-pool-badge.pool-crafted { background: rgba(245, 158, 11, 0.24); color: #fde68a; border-color: rgba(245, 158, 11, 0.55); }
 .bp-pool-badge.pool-hd { background: rgba(20, 184, 166, 0.24); color: #5eead4; border-color: rgba(45, 212, 191, 0.5); }
+.bp-pool-badge.pool-st2bhd { background: rgba(56, 189, 248, 0.24); color: #bae6fd; border-color: rgba(56, 189, 248, 0.5); }
 .bp-pool-badge.pool-10k { background: rgba(15, 23, 42, 0.84); color: #94a3b8; }
 .bp-pool-badge.pool-v2 { background: rgba(139, 92, 246, 0.24); color: #ddd6fe; border-color: rgba(167, 139, 250, 0.42); }
 .bp-pool-badge.pool-v1 { background: rgba(56, 189, 248, 0.20); color: #bae6fd; border-color: rgba(56, 189, 248, 0.42); }
@@ -3226,6 +3228,7 @@ html, body {
   background: var(--surface-2);
   color: var(--ink-secondary);
 }
+.bp-tag.tag-gold { border-color: rgba(245, 158, 11, 0.55); color: #fde68a; background: rgba(245, 158, 11, 0.16); font-weight: 700; }
 .bp-tag.tag-plate { border-color: rgba(56, 189, 248, 0.35); color: #7dd3fc; background: rgba(56, 189, 248, 0.10); }
 .bp-tag.tag-so101 { border-color: rgba(34, 197, 94, 0.38); color: #86efac; background: rgba(34, 197, 94, 0.10); }
 .bp-tag.tag-bi { border-color: rgba(167, 139, 250, 0.40); color: #ddd6fe; background: rgba(167, 139, 250, 0.12); }
