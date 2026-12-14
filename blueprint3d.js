@@ -64,13 +64,21 @@
     return inside;
   }
 
+  function rgbToHex(rgb) {
+    if (!Array.isArray(rgb) || rgb.length < 3) return null;
+    const h = (v) => Math.max(0, Math.min(255, Math.round(Number(v) || 0))).toString(16).padStart(2, "0");
+    return `#${h(rgb[0])}${h(rgb[1])}${h(rgb[2])}`;
+  }
+
   function normalizeBricks(rawBricks, protectedIds) {
     const protSet = new Set(protectedIds || []);
     const list = (rawBricks || []).map((b, idx) => {
-      let [w, h] = b.dimensions_studs || [2, 2];
-      w = Math.max(1, Number(w) || 2);
-      h = Math.max(1, Number(h) || 2);
-      if ((b.yaw_index || 0) % 2) [w, h] = [h, w];
+      const rawDims = b.dimensions_studs || [2, 2];
+      const origL = Math.max(1, Number(rawDims[0]) || 2);
+      const origW = Math.max(1, Number(rawDims[1]) || 2);
+      const yaw = ((Number(b.yaw_index) || 0) % 4 + 4) % 4;
+      let w = origL, h = origW;
+      if (yaw % 2) [w, h] = [h, w];
       const [bx, by] = b.center_xy_studs || [0, 0];
       const layerNum = Number.isFinite(Number(b.layer)) ? Number(b.layer) : 0;
       const layerInt = Math.floor(layerNum);
@@ -81,15 +89,38 @@
       const x1 = Number(bx) + w / 2;
       const y0 = Number(by) - h / 2;
       const y1 = Number(by) + h / 2;
+      const ptype = String(b.type || `${w}x${h}${hp === 1 ? "_plate" : "_brick"}`);
+      const isTile = ptype.startsWith("tile_");
+      const isRound = ptype.startsWith("round_");
+      const isRoundTile = ptype.startsWith("round_tile_");
+      const isSlope = ptype.startsWith("slope_");
+      const inverted = Boolean(b.inverted || ptype.startsWith("slope_inv_"));
+      const topStudsL = isSlope
+        ? (b.top_studs_L != null ? Number(b.top_studs_L) : (ptype.includes("_h2") ? 0 : 1))
+        : origL;
+      const hasTopStuds = !(isTile || isRoundTile || (isSlope && !inverted && topStudsL <= 0));
+      const trueHex = rgbToHex(b.rgb);
+      const hex = trueHex || BRICK_COLORS[b.color] || "#64748b";
+      const [rr, gg, bb] = parseHex(hex);
+      const luma = 0.299 * rr + 0.587 * gg + 0.114 * bb;
       return {
         idx,
         id: b.id || `brick_${idx}`,
-        type: b.type || `${w}x${h}${hp === 1 ? "_plate" : "_brick"}`,
-        colorName: b.color || "gray",
-        hex: BRICK_COLORS[b.color] || "#64748b",
+        type: ptype,
+        partKind: isSlope ? "slope" : isRound ? "round" : isTile ? "tile" : "brick",
+        colorName: b.ldraw_color_name || b.color || "gray",
+        hex,
+        isDarkCol: luma < 52,
+        material: b.material || "solid",
+        origL,
+        origW,
+        yaw,
         w,
         h,
         heightPlates: hp,
+        topStudsL,
+        inverted,
+        hasTopStuds,
         bx: Number(bx),
         by: Number(by),
         x0,
@@ -107,6 +138,158 @@
 
     list.sort((a, b) => a.z0p - b.z0p || a.layer - b.layer || a.y0 - b.y0 || a.x0 - b.x0);
     return list;
+  }
+
+  // Helper: draw a 3D cylindrical LEGO round part (plate / brick / round tile)
+  function drawRoundPart3D(ctx, b, z0, z1, proj, scale, sinE, strokeCol, strokeW, drawStuds, occupiedStuds) {
+    const r = (b.w * 0.5) * 0.98;
+    const rx = r * scale;
+    const ry = rx * sinE;
+    const [bxp, byp] = proj(b.bx, b.by, z0);
+    const [txp, typ] = proj(b.bx, b.by, z1);
+    const bodyGrad = ctx.createLinearGradient(bxp - rx, byp, bxp + rx, byp);
+    bodyGrad.addColorStop(0.0, shadeHex(b.hex, 0.72));
+    bodyGrad.addColorStop(0.35, shadeHex(b.hex, 1.02, b.material === "metallic" ? 18 : 4));
+    bodyGrad.addColorStop(0.75, shadeHex(b.hex, 0.86));
+    bodyGrad.addColorStop(1.0, shadeHex(b.hex, 0.64));
+
+    ctx.beginPath();
+    ctx.ellipse(bxp, byp, rx, ry, 0, 0, Math.PI);
+    ctx.lineTo(txp - rx, typ);
+    ctx.ellipse(txp, typ, rx, ry, 0, Math.PI, 0, true);
+    ctx.closePath();
+    ctx.fillStyle = bodyGrad;
+    ctx.fill();
+    if (strokeCol) { ctx.strokeStyle = strokeCol; ctx.lineWidth = strokeW; ctx.stroke(); }
+
+    ctx.beginPath();
+    ctx.ellipse(txp, typ, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fillStyle = shadeHex(b.hex, b.material === "metallic" ? 1.15 : 1.06, 8);
+    ctx.fill();
+    if (strokeCol) { ctx.strokeStyle = strokeCol; ctx.lineWidth = strokeW; ctx.stroke(); }
+
+    if (drawStuds && b.hasTopStuds && scale >= 4.0) {
+      const studRx = Math.max(1.2, 0.27 * scale);
+      const studRy = Math.max(0.65, studRx * sinE);
+      const studH = Math.max(0.9, 0.17 * scale);
+      const zTopKey = Math.round(b.z1p);
+      for (let ix = 0; ix < b.w; ix++) {
+        for (let iy = 0; iy < b.h; iy++) {
+          const cxStud = b.x0 + ix + 0.5;
+          const cyStud = b.y0 + iy + 0.5;
+          if (occupiedStuds && occupiedStuds.has(`${Math.round(cxStud * 2)},${Math.round(cyStud * 2)},${zTopKey}`)) continue;
+          const [sx, sy] = proj(cxStud, cyStud, z1);
+          ctx.fillStyle = shadeHex(b.hex, 0.76);
+          ctx.fillRect(sx - studRx, sy - studH, studRx * 2, studH);
+          ctx.fillStyle = shadeHex(b.hex, 1.12, 10);
+          ctx.beginPath();
+          ctx.ellipse(sx, sy - studH, studRx, studRy, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+    return [[txp - rx, typ - ry], [txp + rx, typ - ry], [bxp + rx, byp + ry], [bxp - rx, byp + ry]];
+  }
+
+  // Helper: draw a 3D LEGO slope prism (standard, cheese, or inverted) rotated by b.yaw (0..3)
+  function drawSlopePart3D(ctx, b, z0, z1, proj, az, scale, sinE, cosE, strokeCol, strokeW, drawStuds, occupiedStuds) {
+    const L = b.origL, W = b.origW;
+    const flatLen = b.topStudsL > 0 ? Math.min(L, b.topStudsL) : Math.min(L * 0.26, 0.22);
+    const lz = z1 - z0;
+    const lip = Math.min(lz * 0.35, 0.2);
+
+    // Local coordinates (lx in [-L/2, L/2], ly in [-W/2, W/2], lz in [z0, z1]) -> world
+    const cYaw = [1, 0, -1, 0][b.yaw];
+    const sYaw = [0, 1, 0, -1][b.yaw];
+    const toWorld = (lx, ly, zz) => proj(
+      b.bx + lx * cYaw - ly * sYaw,
+      b.by + lx * sYaw + ly * cYaw,
+      zz
+    );
+    const x0 = -L / 2, x1 = L / 2, xf = x0 + flatLen;
+    const y0 = -W / 2, y1 = W / 2;
+
+    // 5-vertex XZ profile
+    const prof = !b.inverted
+      ? [[x0, z0], [x1, z0], [x1, z0 + lip], [xf, z1], [x0, z1]]
+      : [[x0, z0], [xf, z0], [x1, z1 - lip], [x1, z1], [x0, z1]];
+
+    const ptsNegY = prof.map(([x, z]) => toWorld(x, y0, z));
+    const ptsPosY = prof.map(([x, z]) => toWorld(x, y1, z));
+
+    // View vector in world XY points along (sinA, cosA) toward viewer
+    const vx = Math.sin(az), vy = Math.cos(az);
+    const normWorld = (nx, ny) => [nx * cYaw - ny * sYaw, nx * sYaw + ny * cYaw];
+    const drawPoly = (pts, fill) => {
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0], pts[k][1]);
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+      if (strokeCol) { ctx.strokeStyle = strokeCol; ctx.lineWidth = strokeW; ctx.stroke(); }
+    };
+
+    const faces = [];
+    // Side walls (-Y, +Y)
+    const [nnyX, nnyY] = normWorld(0, -1);
+    if (nnyX * vx + nnyY * vy > -0.05) faces.push({ d: nnyX * vx + nnyY * vy, pts: ptsNegY, fill: shadeHex(b.hex, 0.78) });
+    const [npyX, npyY] = normWorld(0, 1);
+    if (npyX * vx + npyY * vy > -0.05) faces.push({ d: npyX * vx + npyY * vy, pts: ptsPosY, fill: shadeHex(b.hex, 0.72) });
+    // Back wall (-X)
+    const [nbx, nby] = normWorld(-1, 0);
+    if (nbx * vx + nby * vy > -0.05) {
+      faces.push({ d: nbx * vx + nby * vy, pts: [ptsNegY[4], ptsPosY[4], ptsPosY[0], ptsNegY[0]], fill: shadeHex(b.hex, 0.70) });
+    }
+    // Front lip (+X)
+    const [nfx, nfy] = normWorld(1, 0);
+    if (nfx * vx + nfy * vy > -0.05) {
+      const fPts = !b.inverted
+        ? [ptsNegY[1], ptsPosY[1], ptsPosY[2], ptsNegY[2]]
+        : [ptsNegY[2], ptsPosY[2], ptsPosY[3], ptsNegY[3]];
+      faces.push({ d: nfx * vx + nfy * vy, pts: fPts, fill: shadeHex(b.hex, 0.84) });
+    }
+    // Sloped face
+    const rampPts = !b.inverted
+      ? [ptsNegY[2], ptsPosY[2], ptsPosY[3], ptsNegY[3]]
+      : [ptsNegY[1], ptsPosY[1], ptsPosY[2], ptsNegY[2]];
+    const rampBright = !b.inverted ? 0.96 : 0.62;
+    faces.push({ d: 0.5, pts: rampPts, fill: shadeHex(b.hex, rampBright, !b.inverted ? 6 : -4) });
+
+    // Flat top face
+    const topPts = !b.inverted
+      ? [ptsNegY[3], ptsPosY[3], ptsPosY[4], ptsNegY[4]]
+      : [ptsNegY[3], ptsPosY[3], ptsPosY[4], ptsNegY[4]];
+    faces.push({ d: 1.0, pts: topPts, fill: shadeHex(b.hex, b.material === "metallic" ? 1.15 : 1.06, 8) });
+
+    faces.sort((a, c) => a.d - c.d);
+    for (const f of faces) drawPoly(f.pts, f.fill);
+
+    // Draw top studs on flat stud cells
+    if (drawStuds && b.hasTopStuds && scale >= 4.0) {
+      const studL = b.inverted ? L : b.topStudsL;
+      const studRx = Math.max(1.2, 0.27 * scale);
+      const studRy = Math.max(0.65, studRx * sinE);
+      const studH = Math.max(0.9, 0.17 * scale * cosE);
+      const zTopKey = Math.round(b.z1p);
+      for (let il = 0; il < studL; il++) {
+        for (let iw = 0; iw < W; iw++) {
+          const lx = x0 + il + 0.5;
+          const ly = y0 + iw + 0.5;
+          const wx = b.bx + lx * cYaw - ly * sYaw;
+          const wy = b.by + lx * sYaw + ly * cYaw;
+          if (occupiedStuds && occupiedStuds.has(`${Math.round(wx * 2)},${Math.round(wy * 2)},${zTopKey}`)) continue;
+          const [sx, sy] = proj(wx, wy, z1);
+          ctx.fillStyle = shadeHex(b.hex, 0.76);
+          ctx.fillRect(sx - studRx, sy - studH, studRx * 2, studH);
+          ctx.fillStyle = shadeHex(b.hex, 1.12, 10);
+          ctx.beginPath();
+          ctx.ellipse(sx, sy - studH, studRx, studRy, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+    return [...ptsNegY, ...ptsPosY];
   }
 
   function buildAdjacency(connections) {
@@ -840,33 +1023,62 @@
         const { x0, x1, y0, y1, hex } = b;
 
         const isProt = this.showProtected && b.isProtected;
-        let strokeCol = b.colorName === "black" ? "rgba(255,255,255,0.22)" : "rgba(5, 9, 15, 0.52)";
+        let strokeCol = b.isDarkCol ? "rgba(255,255,255,0.22)" : "rgba(5, 9, 15, 0.52)";
+        if (b.material === "transparent") strokeCol = "rgba(255, 255, 255, 0.38)";
         let strokeW = 0.75;
         if (isProt) { strokeCol = "#14b8a6"; strokeW = 1.5; }
         if (isNeighbor) { strokeCol = "#f59e0b"; strokeW = 1.6; }
         if (isHovered || isSelected) { strokeCol = "#2dd4bf"; strokeW = 2.0; }
 
+        if (b.material === "transparent") {
+          alpha *= 0.56;
+        }
         if (alpha < 0.99) {
           ctx.save();
           ctx.globalAlpha = alpha;
         }
 
+        if (b.partKind === "round") {
+          const hitPts = drawRoundPart3D(ctx, b, z0, z1, proj, scale, sinE, strokeCol, strokeW, true, occupiedStuds);
+          let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+          for (const p of hitPts) {
+            if (p[0] < minX) minX = p[0]; if (p[0] > maxX) maxX = p[0];
+            if (p[1] < minY) minY = p[1]; if (p[1] > maxY) maxY = p[1];
+          }
+          this._hitPolys.push({ brick: b, polys: [hitPts], minX, maxX, minY, maxY });
+          if (alpha < 0.99) ctx.restore();
+          continue;
+        }
+        if (b.partKind === "slope") {
+          const hitPts = drawSlopePart3D(ctx, b, z0, z1, proj, az, scale, sinE, cosE, strokeCol, strokeW, true, occupiedStuds);
+          let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+          for (const p of hitPts) {
+            if (p[0] < minX) minX = p[0]; if (p[0] > maxX) maxX = p[0];
+            if (p[1] < minY) minY = p[1]; if (p[1] > maxY) maxY = p[1];
+          }
+          this._hitPolys.push({ brick: b, polys: [[[minX, minY], [maxX, minY], [maxX, maxY], [minX, maxY]]], minX, maxX, minY, maxY });
+          if (alpha < 0.99) ctx.restore();
+          continue;
+        }
+
         const qX = sinA >= 0
           ? [proj(x1, y0, z1), proj(x1, y1, z1), proj(x1, y1, z0), proj(x1, y0, z0)]
           : [proj(x0, y0, z1), proj(x0, y1, z1), proj(x0, y1, z0), proj(x0, y0, z0)];
-        drawQuad(qX, shadeHex(hex, faceShade(sinA >= 0 ? 1 : -1, 0)), strokeCol, strokeW);
+        drawQuad(qX, shadeHex(hex, faceShade(sinA >= 0 ? 1 : -1, 0), b.material === "metallic" ? 12 : 0), strokeCol, strokeW);
 
         const qY = cosA >= 0
           ? [proj(x0, y1, z1), proj(x1, y1, z1), proj(x1, y1, z0), proj(x0, y1, z0)]
           : [proj(x0, y0, z1), proj(x1, y0, z1), proj(x1, y0, z0), proj(x0, y0, z0)];
-        drawQuad(qY, shadeHex(hex, faceShade(0, cosA >= 0 ? 1 : -1)), strokeCol, strokeW);
+        drawQuad(qY, shadeHex(hex, faceShade(0, cosA >= 0 ? 1 : -1), b.material === "metallic" ? 8 : 0), strokeCol, strokeW);
 
         const topQ = [proj(x0, y0, z1), proj(x1, y0, z1), proj(x1, y1, z1), proj(x0, y1, z1)];
-        drawQuad(topQ, shadeHex(hex, 1.04, 6), strokeCol, strokeW);
+        drawQuad(topQ, shadeHex(hex, b.material === "metallic" ? 1.15 : 1.05, b.partKind === "tile" ? 11 : 6), strokeCol, strokeW);
 
         // Specular bevel highlight on top rim
-        ctx.strokeStyle = (isHovered || isSelected) ? "rgba(45, 212, 191, 0.9)" : (b.colorName === "white" ? "rgba(255,255,255,0.45)" : "rgba(255,255,255,0.22)");
-        ctx.lineWidth = (isHovered || isSelected) ? 1.4 : 0.65;
+        ctx.strokeStyle = (isHovered || isSelected)
+          ? "rgba(45, 212, 191, 0.9)"
+          : (b.partKind === "tile" || b.material === "transparent" ? "rgba(255,255,255,0.42)" : "rgba(255,255,255,0.22)");
+        ctx.lineWidth = (isHovered || isSelected) ? 1.4 : (b.partKind === "tile" ? 0.95 : 0.65);
         ctx.beginPath();
         ctx.moveTo(topQ[0][0], topQ[0][1]);
         ctx.lineTo(topQ[1][0], topQ[1][1]);
@@ -884,8 +1096,8 @@
         }
         this._hitPolys.push({ brick: b, polys: [topQ, qX, qY], minX, maxX, minY, maxY });
 
-        // LEGO Studs with subtle clearcoat highlight
-        if (scale >= 4.0) {
+        // LEGO Studs with subtle clearcoat highlight (skipped for smooth tiles!)
+        if (b.hasTopStuds && scale >= 4.0) {
           const zTopKey = Math.round(b.z1p);
           const studSideCol = shadeHex(hex, 0.76);
           const studTopCol = shadeHex(hex, 1.1, 10);
@@ -1151,14 +1363,30 @@
     const drawEdge = scale >= 3.0;
 
     for (const b of ordered) {
+      const isDarkCol = b.isDarkCol;
+      const edgeCol = drawEdge
+        ? (b.material === "transparent" ? "rgba(255,255,255,0.36)" : (isDarkCol ? "rgba(226,232,240,0.24)" : "rgba(5,9,15,0.48)"))
+        : null;
+      const isTrans = b.material === "transparent";
+      if (isTrans) { ctx.save(); ctx.globalAlpha = 0.56; }
+
+      if (b.partKind === "round") {
+        drawRoundPart3D(ctx, b, b.z0, b.z1, proj, scale, sinE, edgeCol, 0.6, drawStuds, null);
+        if (isTrans) ctx.restore();
+        continue;
+      }
+      if (b.partKind === "slope") {
+        drawSlopePart3D(ctx, b, b.z0, b.z1, proj, az, scale, sinE, cosE, edgeCol, 0.6, drawStuds, null);
+        if (isTrans) ctx.restore();
+        continue;
+      }
+
       const p000 = proj(b.x0, b.y0, b.z0), p100 = proj(b.x1, b.y0, b.z0);
       const p110 = proj(b.x1, b.y1, b.z0), p010 = proj(b.x0, b.y1, b.z0);
       const p001 = proj(b.x0, b.y0, b.z1), p101 = proj(b.x1, b.y0, b.z1);
       const p111 = proj(b.x1, b.y1, b.z1), p011 = proj(b.x0, b.y1, b.z1);
 
-      const isDarkCol = b.colorName === "black" || b.colorName === "dark_blue" || b.colorName === "dark_gray";
-      const edgeCol = drawEdge ? (isDarkCol ? "rgba(226,232,240,0.24)" : "rgba(5,9,15,0.48)") : null;
-      const topFill = shadeHex(b.hex, 1.07, isDarkCol ? 16 : 5);
+      const topFill = shadeHex(b.hex, b.material === "metallic" ? 1.15 : 1.07, isDarkCol ? 16 : (b.partKind === "tile" ? 10 : 5));
       const sideXFill = shadeHex(b.hex, sinA > 0 ? 0.84 : 0.72, isDarkCol ? 8 : 0);
       const sideYFill = shadeHex(b.hex, cosA > 0 ? 0.70 : 0.82, isDarkCol ? 6 : 0);
 
@@ -1170,7 +1398,7 @@
 
       drawQuad([p001, p101, p111, p011], topFill, edgeCol, 0.65);
 
-      if (drawStuds) {
+      if (drawStuds && b.hasTopStuds) {
         const studRx = Math.max(1.2, 0.27 * scale);
         const studRy = Math.max(0.65, studRx * sinE);
         const studH = Math.max(0.8, 0.16 * scale * cosE);
@@ -1193,6 +1421,7 @@
           }
         }
       }
+      if (isTrans) ctx.restore();
     }
   }
 

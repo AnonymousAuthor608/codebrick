@@ -3087,6 +3087,7 @@ html, body {
   backdrop-filter: blur(6px);
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
+.bp-pool-badge.pool-hd { background: rgba(20, 184, 166, 0.24); color: #5eead4; border-color: rgba(45, 212, 191, 0.5); }
 .bp-pool-badge.pool-10k { background: rgba(15, 23, 42, 0.84); color: #94a3b8; }
 .bp-pool-badge.pool-v2 { background: rgba(139, 92, 246, 0.24); color: #ddd6fe; border-color: rgba(167, 139, 250, 0.42); }
 .bp-pool-badge.pool-v1 { background: rgba(56, 189, 248, 0.20); color: #bae6fd; border-color: rgba(56, 189, 248, 0.42); }

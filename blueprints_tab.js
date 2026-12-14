@@ -7,6 +7,7 @@
   const STORAGE_KEY = "codebrick_bp_shortlist_v1";
 
   const POOL_LABELS = {
+    omr_hd: "Real LEGO HD",
     "10k_train": "10k Train Pool",
     casebank_v2: "Casebank-v2",
     casebank_v1: "Casebank-v1",
@@ -23,6 +24,8 @@
   };
 
   const MODE_META = {
+    omr_extended: { label: "OMR HD 100%", cls: "bp-mode-exact" },
+    omr_extended_core: { label: "OMR HD Core", cls: "bp-mode-dp" },
     omr_exact: { label: "OMR Exact", cls: "bp-mode-exact" },
     omr_dp_retiled: { label: "OMR DP-Retiled", cls: "bp-mode-dp" },
     omr_cuboid_core: { label: "OMR Cuboid Core", cls: "bp-mode-core" },
@@ -184,20 +187,44 @@
     if (!entry) return { baseplate_studs: [20, 20], bricks: [] };
     const plate = Array.isArray(entry.p) && entry.p.length >= 2 ? entry.p : [20, 20];
     const rows = Array.isArray(entry.b) ? entry.b : [];
+    const matNames = ["solid", "transparent", "metallic"];
     const bricks = rows.map((r, i) => {
-      const [w, h, cx, cy, z0p, hp, color, yaw] = r;
-      const prefix = hp === 1 ? "plate" : "brick";
-      return {
+      const [w, h, cx, cy, z0p, hp, colToken, yaw, tcode, matCode, topStudsL] = r;
+      let type = `${hp === 1 ? "plate" : hp === 6 ? "pillar" : "brick"}_${w}x${h}`;
+      let inverted = false;
+      if (tcode === "t") type = `tile_${w}x${h}`;
+      else if (tcode === "rp") type = `round_plate_${w}x${h}`;
+      else if (tcode === "rt") type = `round_tile_${w}x${h}`;
+      else if (tcode === "rb") type = `round_brick_${w}x${h}`;
+      else if (tcode === "s") type = `slope_${w}x${h}${hp === 2 ? "_h2" : ""}`;
+      else if (tcode === "si") { type = `slope_inv_${w}x${h}`; inverted = true; }
+
+      let color = colToken || "light_gray";
+      let rgb = null;
+      if (typeof colToken === "string" && colToken.startsWith("#") && colToken.length === 7) {
+        rgb = [
+          parseInt(colToken.slice(1, 3), 16),
+          parseInt(colToken.slice(3, 5), 16),
+          parseInt(colToken.slice(5, 7), 16),
+        ];
+        color = colToken;
+      }
+      const obj = {
         id: `b_${String(i + 1).padStart(2, "0")}`,
-        type: `${prefix}_${w}x${h}`,
+        type,
         dimensions_studs: [w, h],
         center_xy_studs: [cx, cy],
         layer: Math.floor((z0p || 0) / 3),
         z_plates: z0p || 0,
         height_plates: hp || 3,
-        color: color || "light_gray",
+        color,
         yaw_index: yaw || 0,
       };
+      if (rgb) obj.rgb = rgb;
+      if (matCode) obj.material = matNames[matCode] || "solid";
+      if (topStudsL != null) obj.top_studs_L = topStudsL;
+      if (inverted) obj.inverted = true;
+      return obj;
     });
     const out = { baseplate_studs: plate, bricks };
     state.decodedCache.set(bpId, out);
@@ -254,8 +281,8 @@
     const byP = s.by_pool || {};
     const byS = s.by_source || {};
     const cards = [
-      { key: "all", label: "ALL BLUEPRINTS", val: s.total || 0, sub: "3 unified pools", action: () => setQuickFilter({ pool: "ALL", source: "ALL", shortlistOnly: false }) },
-      { key: "omr", label: "REAL LEGO · OMR", val: byS.LDraw_OMR || 0, sub: `${s.omr_full_set_count || 0} full sets`, accent: "teal", action: () => setQuickFilter({ pool: "ALL", source: "LDraw_OMR", shortlistOnly: false }) },
+      { key: "all", label: "ALL BLUEPRINTS", val: s.total || 0, sub: "4 unified pools", action: () => setQuickFilter({ pool: "ALL", source: "ALL", shortlistOnly: false }) },
+      { key: "omr_hd", label: "REAL LEGO HD", val: byP.omr_hd || 0, sub: "True RGB · Tile/Round/Slope", accent: "teal", action: () => setQuickFilter({ pool: "omr_hd", source: "ALL", shortlistOnly: false }) },
       { key: "st2b", label: "STABLETEXT2BRICK", val: byS.StableText2Brick || 0, sub: "MIT / BrickGPT", action: () => setQuickFilter({ pool: "ALL", source: "StableText2Brick", shortlistOnly: false }) },
       { key: "proc", label: "PROCEDURAL", val: byS.procedural_compact || 0, sub: "Parametric 14-color", action: () => setQuickFilter({ pool: "ALL", source: "procedural_compact", shortlistOnly: false }) },
       { key: "v1", label: "CASEBANK-V1 CORE", val: byP.casebank_v1 || 0, sub: "228 mothers → 384 tasks", action: () => setQuickFilter({ pool: "casebank_v1", source: "ALL", shortlistOnly: false }) },
@@ -347,10 +374,23 @@
       "APEX-MR": 5,
       freeze_v1_dev_train: 6,
     };
-    const modeOrder = { omr_exact: 0, omr_dp_retiled: 1, omr_cuboid_core: 2, v1_adapted: 3, exact: 4, v1_original: 5 };
+    const modeOrder = {
+      omr_extended: 0,
+      omr_extended_core: 1,
+      omr_exact: 2,
+      omr_dp_retiled: 3,
+      omr_cuboid_core: 4,
+      v1_adapted: 5,
+      exact: 6,
+      v1_original: 7,
+    };
+    const poolOrder = { omr_hd: 0, casebank_v1: 1, casebank_v2: 2, "10k_train": 3 };
 
     if (f.sort === "default") {
       list.sort((a, b) => {
+        const pa = poolOrder[a.pool] ?? 9;
+        const pb = poolOrder[b.pool] ?? 9;
+        if (pa !== pb) return pa - pb;
         const sa = sourceOrder[a.source] ?? 9;
         const sb = sourceOrder[b.source] ?? 9;
         if (sa !== sb) return sa - sb;
@@ -437,20 +477,26 @@
   function renderCardHtml(b) {
     const starred = state.shortlist.has(b.id);
     const modeInfo = MODE_META[b.import_mode] || { label: b.import_mode, cls: "bp-mode-std" };
-    const poolCls = b.pool === "casebank_v1" ? "pool-v1" : b.pool === "casebank_v2" ? "pool-v2" : "pool-10k";
-    const poolTxt = b.pool === "casebank_v1"
-      ? `v1 · ${b.split.replace("v1_", "")}`
-      : b.pool === "casebank_v2"
-        ? `v2 · ${b.split.replace("v2_", "")}`
-        : "10k Train";
+    const poolCls = b.pool === "omr_hd" ? "pool-hd" : b.pool === "casebank_v1" ? "pool-v1" : b.pool === "casebank_v2" ? "pool-v2" : "pool-10k";
+    const poolTxt = b.pool === "omr_hd"
+      ? "Real LEGO HD"
+      : b.pool === "casebank_v1"
+        ? `v1 · ${b.split.replace("v1_", "")}`
+        : b.pool === "casebank_v2"
+          ? `v2 · ${b.split.replace("v2_", "")}`
+          : "10k Train";
     const srcTxt = SOURCE_SHORT[b.source] || b.source_label || b.source;
 
     const tags = [];
-    if (b.has_plates) tags.push(`<span class="bp-tag tag-plate">${b.plate_count} plates</span>`);
+    if (b.has_slopes) tags.push(`<span class="bp-tag tag-so101">Slopes</span>`);
+    if (b.has_rounds) tags.push(`<span class="bp-tag tag-plate">Rounds</span>`);
+    if (b.has_tiles) tags.push(`<span class="bp-tag tag-bi">Tiles</span>`);
+    if (b.has_transparent) tags.push(`<span class="bp-tag tag-plate">Glass</span>`);
+    if (!b.has_slopes && !b.has_tiles && b.has_plates) tags.push(`<span class="bp-tag tag-plate">${b.plate_count} plates</span>`);
     if (b.so101_feasible) tags.push(`<span class="bp-tag tag-so101">SO-101</span>`);
     if (b.bimanual_support) tags.push(`<span class="bp-tag tag-bi">Bimanual</span>`);
     if (b.cuboid_fraction != null) {
-      tags.push(`<span class="bp-tag tag-cuboid">${Math.round(b.cuboid_fraction * 100)}% cuboid</span>`);
+      tags.push(`<span class="bp-tag tag-cuboid">${Math.round(b.cuboid_fraction * 100)}% fit</span>`);
     }
     if (b.source === "LDraw_OMR" && !b.is_full_set) {
       tags.push(`<span class="bp-tag tag-frag">Sub-part</span>`);
@@ -654,8 +700,10 @@
     const counts = new Map();
     const colorMap = window.BRICK_COLORS || {};
     for (const b of bricks) {
-      const key = `${b.type}|${b.color}`;
-      const cur = counts.get(key) || { type: b.type, color: b.color, hex: colorMap[b.color] || "#94a3b8", count: 0 };
+      const matTag = b.material && b.material !== "solid" ? ` (${b.material})` : "";
+      const key = `${b.type}|${b.color}${matTag}`;
+      const hex = (typeof b.color === "string" && b.color.startsWith("#")) ? b.color : (colorMap[b.color] || "#94a3b8");
+      const cur = counts.get(key) || { type: b.type, color: `${b.color}${matTag}`, hex, count: 0 };
       cur.count += 1;
       counts.set(key, cur);
     }

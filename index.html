@@ -27,7 +27,7 @@
           Casebank Explorer <span class="tab-pill" id="tab-case-count">384</span>
         </button>
         <button class="nav-tab" data-tab="blueprints" role="tab" aria-selected="false">
-          Blueprint Library <span class="tab-pill" id="tab-bp-count">1,656</span>
+          Blueprint Library <span class="tab-pill" id="tab-bp-count">2,553</span>
         </button>
         <button class="nav-tab" data-tab="live" role="tab" aria-selected="false">
           <span class="live-dot-mini" id="nav-live-dot"></span>
@@ -543,6 +543,7 @@
         <div class="filter-row">
           <div class="segmented" id="bp-pool-switch">
             <button class="seg-btn active" data-pool="ALL" type="button">All Pools</button>
+            <button class="seg-btn" data-pool="omr_hd" type="button">Real LEGO HD (897)</button>
             <button class="seg-btn" data-pool="10k_train" type="button">10k Train (1,331)</button>
             <button class="seg-btn" data-pool="casebank_v2" type="button">Casebank-v2 (97)</button>
             <button class="seg-btn" data-pool="casebank_v1" type="button">Casebank-v1 (228)</button>
@@ -564,9 +565,11 @@
           <input type="search" id="bp-search" class="input-search" placeholder="Search LEGO set # (6364-1, 10270-1), title, theme, submodel, family, ID…">
           <select id="bp-mode" class="select-input" aria-label="Import mode">
             <option value="ALL">All Import Modes</option>
-            <option value="omr_exact">omr_exact (100% lossless)</option>
+            <option value="omr_extended">omr_extended (100% HD True-RGB)</option>
+            <option value="omr_extended_core">omr_extended_core (HD Multi-Part)</option>
+            <option value="omr_exact">omr_exact (100% Cuboid)</option>
             <option value="omr_dp_retiled">omr_dp_retiled (DP retiled)</option>
-            <option value="omr_cuboid_core">omr_cuboid_core (Cuboid core)</option>
+            <option value="omr_cuboid_core">omr_cuboid_core (Legacy Cuboid)</option>
             <option value="exact">exact (Native)</option>
             <option value="v1_adapted">v1_adapted</option>
             <option value="v1_original">v1_original</option>
