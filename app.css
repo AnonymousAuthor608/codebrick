@@ -3228,7 +3228,11 @@ html, body {
   background: var(--surface-2);
   color: var(--ink-secondary);
 }
+.bp-tag.tag-oracle { border-color: rgba(16, 185, 129, 0.65); color: #6ee7b7; background: rgba(16, 185, 129, 0.18); font-weight: 700; }
 .bp-tag.tag-gold { border-color: rgba(245, 158, 11, 0.55); color: #fde68a; background: rgba(245, 158, 11, 0.16); font-weight: 700; }
+.chip-toggle.chip-oracle { border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7; }
+.bp-stat-card.accent-green { border-color: rgba(16, 185, 129, 0.45); }
+.bp-stat-card.accent-green .bp-stat-val { color: #6ee7b7; }
 .bp-tag.tag-plate { border-color: rgba(56, 189, 248, 0.35); color: #7dd3fc; background: rgba(56, 189, 248, 0.10); }
 .bp-tag.tag-so101 { border-color: rgba(34, 197, 94, 0.38); color: #86efac; background: rgba(34, 197, 94, 0.10); }
 .bp-tag.tag-bi { border-color: rgba(167, 139, 250, 0.40); color: #ddd6fe; background: rgba(167, 139, 250, 0.12); }

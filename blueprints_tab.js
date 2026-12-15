@@ -8,6 +8,7 @@
 
   const POOL_LABELS = {
     crafted_microset: "Crafted Micro-Set",
+    ldraw_creative: "Creative MOCs & New Sets",
     omr_hd: "Real LEGO HD",
     st2b_hd: "ST2B HD (19 Classes)",
     "10k_train": "10k Train Pool",
@@ -18,6 +19,9 @@
   const SOURCE_SHORT = {
     crafted_microset: "Crafted Micro-Set",
     LDraw_OMR: "Real LEGO · OMR",
+    LDraw_Forum_MOC: "Community MOC",
+    LDraw_Forum_Official: "Forum New Sets",
+    GitHub_LDraw_MOC: "GitHub MOC",
     st2b_hd: "ST2B HD",
     StableText2Brick: "StableText2Brick",
     procedural_compact: "Procedural",
@@ -56,7 +60,9 @@
       search: "",
       sort: "default",
       goldOnly: true,
+      oracleOnly: false,
       platesOnly: false,
+      r1liteOnly: false,
       so101Only: false,
       fullSetOnly: false,
       bimanualOnly: false,
@@ -171,6 +177,11 @@
         submodel: b.submodel,
         cuboid_fraction: b.cuboid_fraction,
         so101_feasible: b.so101_feasible,
+        r1lite_feasible: b.r1lite_feasible,
+        panda_feasible: b.panda_feasible,
+        dual_feasible: b.dual_feasible,
+        oracle_ready: b.oracle_ready,
+        eligible_embodiments: b.eligible_embodiments || [],
         has_plates: b.has_plates,
       })),
     };
@@ -300,13 +311,13 @@
     const byP = s.by_pool || {};
     const byS = s.by_source || {};
     const cards = [
-      { key: "gold", label: "★ GOLD CURATED", val: s.gold_count || 0, sub: "Quality Gate passed", accent: "amber", action: () => setQuickFilter({ pool: "ALL", source: "ALL", goldOnly: true, shortlistOnly: false }) },
-      { key: "omr_hd", label: "REAL LEGO HD", val: s.gold_omr_hd_count || byP.omr_hd || 0, sub: `Gold (${byP.omr_hd || 0} total OMR)`, accent: "teal", action: () => setQuickFilter({ pool: "omr_hd", source: "ALL", goldOnly: true, shortlistOnly: false }) },
-      { key: "st2b_hd", label: "ST2B HD · 19 CLS", val: byP.st2b_hd || 0, sub: "Tile/Slope/Glass finished", accent: "teal", action: () => setQuickFilter({ pool: "st2b_hd", source: "ALL", goldOnly: true, shortlistOnly: false }) },
-      { key: "crafted", label: "CRAFTED MICRO-SETS", val: byP.crafted_microset || 0, sub: "Hand-crafted iconic", accent: "teal", action: () => setQuickFilter({ pool: "crafted_microset", source: "ALL", goldOnly: true, shortlistOnly: false }) },
-      { key: "v1", label: "CASEBANK-V1 CORE", val: byP.casebank_v1 || 0, sub: "228 mothers → 384 tasks", action: () => setQuickFilter({ pool: "casebank_v1", source: "ALL", goldOnly: false, shortlistOnly: false }) },
-      { key: "all", label: "ALL ARCHIVE", val: s.total || 0, sub: "6 unified pools", action: () => setQuickFilter({ pool: "ALL", source: "ALL", goldOnly: false, shortlistOnly: false }) },
-      { key: "star", label: "★ SHORTLISTED", val: state.shortlist.size, valId: "bp-stat-shortlist-val", sub: "Saved in browser", accent: "amber", action: () => setQuickFilter({ pool: "ALL", source: "ALL", goldOnly: false, shortlistOnly: true }) },
+      { key: "oracle", label: "✓ ORACLE READY", val: s.oracle_ready_count || 0, sub: `${(s.oracle_ready_omr_hd_count || 0) + (s.oracle_ready_creative_count || 0)} Real LEGO & MOC`, accent: "green", action: () => setQuickFilter({ pool: "ALL", source: "ALL", goldOnly: false, oracleOnly: true, shortlistOnly: false }) },
+      { key: "creative", label: "CREATIVE MOC & NEW", val: s.oracle_ready_creative_count || byP.ldraw_creative || 0, sub: `Oracle Ready (${byP.ldraw_creative || 0} total)`, accent: "teal", action: () => setQuickFilter({ pool: "ldraw_creative", source: "ALL", goldOnly: false, oracleOnly: true, shortlistOnly: false }) },
+      { key: "omr_hd", label: "REAL LEGO OMR HD", val: s.oracle_ready_omr_hd_count || s.gold_omr_hd_count || 0, sub: `Oracle Ready (${byP.omr_hd || 0} total)`, accent: "teal", action: () => setQuickFilter({ pool: "omr_hd", source: "ALL", goldOnly: false, oracleOnly: true, shortlistOnly: false }) },
+      { key: "gold", label: "★ GOLD CURATED", val: s.gold_count || 0, sub: `${s.oracle_ready_gold_count || 0} Oracle Ready`, accent: "amber", action: () => setQuickFilter({ pool: "ALL", source: "ALL", goldOnly: true, oracleOnly: false, shortlistOnly: false }) },
+      { key: "crafted", label: "CRAFTED MICRO-SETS", val: byP.crafted_microset || 0, sub: "Hand-crafted iconic", accent: "teal", action: () => setQuickFilter({ pool: "crafted_microset", source: "ALL", goldOnly: true, oracleOnly: false, shortlistOnly: false }) },
+      { key: "all", label: "ALL ARCHIVE", val: s.total || 0, sub: "7 unified pools", action: () => setQuickFilter({ pool: "ALL", source: "ALL", goldOnly: false, oracleOnly: false, shortlistOnly: false }) },
+      { key: "star", label: "★ SHORTLISTED", val: state.shortlist.size, valId: "bp-stat-shortlist-val", sub: "Saved in browser", accent: "amber", action: () => setQuickFilter({ pool: "ALL", source: "ALL", goldOnly: false, oracleOnly: false, shortlistOnly: true }) },
     ];
     strip.innerHTML = cards
       .map(
@@ -342,7 +353,9 @@
     if ($("bp-sort")) $("bp-sort").value = f.sort;
     if ($("bp-search")) $("bp-search").value = f.search;
     if ($("bp-flt-gold")) $("bp-flt-gold").checked = f.goldOnly;
+    if ($("bp-flt-oracle")) $("bp-flt-oracle").checked = f.oracleOnly;
     if ($("bp-flt-plates")) $("bp-flt-plates").checked = f.platesOnly;
+    if ($("bp-flt-r1lite")) $("bp-flt-r1lite").checked = f.r1liteOnly;
     if ($("bp-flt-so101")) $("bp-flt-so101").checked = f.so101Only;
     if ($("bp-flt-fullset")) $("bp-flt-fullset").checked = f.fullSetOnly;
     if ($("bp-flt-bimanual")) $("bp-flt-bimanual").checked = f.bimanualOnly;
@@ -358,7 +371,9 @@
       if (f.source !== "ALL" && b.source !== f.source) return false;
       if (f.mode !== "ALL" && b.import_mode !== f.mode) return false;
       if (f.goldOnly && b.quality_tier !== "gold") return false;
+      if (f.oracleOnly && !b.oracle_ready) return false;
       if (f.platesOnly && !b.has_plates) return false;
+      if (f.r1liteOnly && !b.r1lite_feasible) return false;
       if (f.so101Only && !b.so101_feasible) return false;
       if (f.fullSetOnly && !b.is_full_set) return false;
       if (f.bimanualOnly && !b.bimanual_support) return false;
@@ -405,7 +420,7 @@
       exact: 6,
       v1_original: 7,
     };
-    const poolOrder = { crafted_microset: 0, omr_hd: 1, st2b_hd: 2, casebank_v1: 3, casebank_v2: 4, "10k_train": 5 };
+    const poolOrder = { crafted_microset: 0, ldraw_creative: 1, omr_hd: 2, st2b_hd: 3, casebank_v1: 4, casebank_v2: 5, "10k_train": 6 };
 
     if (f.sort === "default") {
       // Interleave ST2B-HD categories (Car, Bus, Piano, Chair, Guitar, Tower...) so page 1 showcases all 19 classes!
@@ -521,12 +536,14 @@
         : MODE_META[b.import_mode] || { label: b.import_mode, cls: "bp-mode-std" };
     const poolCls =
       b.pool === "crafted_microset" ? "pool-crafted"
+      : b.pool === "ldraw_creative" ? "pool-hd"
       : b.pool === "omr_hd" ? "pool-hd"
       : b.pool === "st2b_hd" ? "pool-st2bhd"
       : b.pool === "casebank_v1" ? "pool-v1"
       : b.pool === "casebank_v2" ? "pool-v2" : "pool-10k";
     const poolTxt =
       b.pool === "crafted_microset" ? "Crafted"
+      : b.pool === "ldraw_creative" ? (b.source === "LDraw_Forum_MOC" || b.source === "GitHub_LDraw_MOC" ? "Community MOC" : "Forum New Set")
       : b.pool === "omr_hd" ? "Real LEGO HD"
       : b.pool === "st2b_hd" ? "ST2B HD"
       : b.pool === "casebank_v1" ? `v1 · ${b.split.replace("v1_", "")}`
@@ -534,6 +551,7 @@
     const srcTxt = SOURCE_SHORT[b.source] || b.source_label || b.source;
 
     const tags = [];
+    if (b.oracle_ready) tags.push(`<span class="bp-tag tag-oracle">✓ Oracle</span>`);
     if (b.quality_tier === "gold") tags.push(`<span class="bp-tag tag-gold">GOLD ${b.quality_score || ""}</span>`);
     if (b.has_slopes) tags.push(`<span class="bp-tag tag-so101">Slopes</span>`);
     if (b.has_arches) tags.push(`<span class="bp-tag tag-gold">Arches</span>`);
@@ -731,9 +749,11 @@
     }
 
     const embBadges = [
+      `<span class="bp-emb-pill ${b.oracle_ready ? "ok" : "no"}">Oracle Ready: ${b.oracle_ready ? "✓" : "✕"}</span>`,
       `<span class="bp-emb-pill ${b.panda_feasible ? "ok" : "no"}">Panda Single: ${b.panda_feasible ? "✓" : "✕"}</span>`,
+      `<span class="bp-emb-pill ${b.r1lite_feasible ? "ok" : "no"}">R1-Lite: ${b.r1lite_feasible ? "✓" : "✕"}</span>`,
+      `<span class="bp-emb-pill ${b.dual_feasible ? "ok" : "no"}">Dual-Panda: ${b.dual_feasible ? "✓" : "✕"}</span>`,
       `<span class="bp-emb-pill ${b.so101_feasible ? "ok" : "no"}">SO-101: ${b.so101_feasible ? "✓" : "✕"}</span>`,
-      `<span class="bp-emb-pill ${b.dual_feasible ? "ok" : "no"}">Dual-Arm: ${b.dual_feasible ? "✓" : "✕"}</span>`,
       b.bimanual_support ? `<span class="bp-emb-pill warn">Requires Bimanual Active Support</span>` : "",
     ].join("");
 
@@ -842,7 +862,9 @@
       });
     };
     bindChk("bp-flt-gold", "goldOnly");
+    bindChk("bp-flt-oracle", "oracleOnly");
     bindChk("bp-flt-plates", "platesOnly");
+    bindChk("bp-flt-r1lite", "r1liteOnly");
     bindChk("bp-flt-so101", "so101Only");
     bindChk("bp-flt-fullset", "fullSetOnly");
     bindChk("bp-flt-bimanual", "bimanualOnly");
@@ -863,7 +885,9 @@
           search: "",
           sort: "default",
           goldOnly: true,
+          oracleOnly: false,
           platesOnly: false,
+          r1liteOnly: false,
           so101Only: false,
           fullSetOnly: false,
           bimanualOnly: false,
@@ -934,6 +958,10 @@
     }
     if (qs.get("gold") === "0") {
       state.filters.goldOnly = false;
+      syncControlsFromState();
+    }
+    if (qs.get("oracle") === "1") {
+      state.filters.oracleOnly = true;
       syncControlsFromState();
     }
     if (openId) {

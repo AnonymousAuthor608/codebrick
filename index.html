@@ -544,6 +544,7 @@
         <div class="filter-row">
           <div class="segmented" id="bp-pool-switch">
             <button class="seg-btn active" data-pool="ALL" type="button">All Pools</button>
+            <button class="seg-btn" data-pool="ldraw_creative" type="button">Creative MOCs &amp; New</button>
             <button class="seg-btn" data-pool="omr_hd" type="button">Real LEGO HD</button>
             <button class="seg-btn" data-pool="st2b_hd" type="button">ST2B HD (19 Cls)</button>
             <button class="seg-btn" data-pool="crafted_microset" type="button">Crafted (13)</button>
@@ -555,6 +556,8 @@
           <div class="segmented" id="bp-source-switch">
             <button class="seg-btn active" data-source="ALL" type="button">All Sources</button>
             <button class="seg-btn" data-source="LDraw_OMR" type="button">Real LEGO · OMR</button>
+            <button class="seg-btn" data-source="LDraw_Forum_MOC" type="button">Community MOC</button>
+            <button class="seg-btn" data-source="LDraw_Forum_Official" type="button">Forum New Sets</button>
             <button class="seg-btn" data-source="st2b_hd" type="button">ST2B HD</button>
             <button class="seg-btn" data-source="crafted_microset" type="button">Crafted</button>
             <button class="seg-btn" data-source="StableText2Brick" type="button">ST2B Raw</button>
@@ -587,8 +590,10 @@
           </select>
 
           <label class="chip-toggle chip-star"><input type="checkbox" id="bp-flt-gold" checked><span>★ Gold Only</span></label>
+          <label class="chip-toggle chip-oracle"><input type="checkbox" id="bp-flt-oracle"><span>✓ Oracle Ready</span></label>
           <label class="chip-toggle"><input type="checkbox" id="bp-flt-fullset"><span>Full Sets</span></label>
           <label class="chip-toggle"><input type="checkbox" id="bp-flt-plates"><span>Thin Plates</span></label>
+          <label class="chip-toggle"><input type="checkbox" id="bp-flt-r1lite"><span>R1-Lite</span></label>
           <label class="chip-toggle"><input type="checkbox" id="bp-flt-so101"><span>SO-101</span></label>
           <label class="chip-toggle"><input type="checkbox" id="bp-flt-bimanual"><span>Bimanual</span></label>
           <label class="chip-toggle chip-star"><input type="checkbox" id="bp-flt-shortlist"><span>★ Shortlisted (<span id="bp-shortlist-count">0</span>)</span></label>
