@@ -194,15 +194,26 @@
     const rows = Array.isArray(entry.b) ? entry.b : [];
     const matNames = ["solid", "transparent", "metallic"];
     const bricks = rows.map((r, i) => {
-      const [w, h, cx, cy, z0p, hp, colToken, yaw, tcode, matCode, topStudsL] = r;
+      const [w, h, cx, cy, z0p, hp, colToken, yaw, tcode, matCode, extraParam] = r;
       let type = `${hp === 1 ? "plate" : hp === 6 ? "pillar" : "brick"}_${w}x${h}`;
       let inverted = false;
+      let legL = null;
+      let hasTopStud = null;
+      let wedgeSide = null;
+      let topStudsL = null;
       if (tcode === "t") type = `tile_${w}x${h}`;
       else if (tcode === "rp") type = `round_plate_${w}x${h}`;
       else if (tcode === "rt") type = `round_tile_${w}x${h}`;
       else if (tcode === "rb") type = `round_brick_${w}x${h}`;
-      else if (tcode === "s") type = `slope_${w}x${h}${hp === 2 ? "_h2" : ""}`;
-      else if (tcode === "si") { type = `slope_inv_${w}x${h}`; inverted = true; }
+      else if (tcode === "s") { type = `slope_${w}x${h}${hp === 2 ? "_h2" : ""}`; topStudsL = extraParam; }
+      else if (tcode === "si") { type = `slope_inv_${w}x${h}`; inverted = true; topStudsL = extraParam; }
+      else if (tcode === "ar") { type = `arch_${w}x${h}`; legL = extraParam != null ? extraParam : 1; }
+      else if (tcode === "pn") { type = `panel_${w}x${h}`; hasTopStud = false; }
+      else if (tcode === "wn") { type = `window_${w}x${h}`; hasTopStud = true; }
+      else if (tcode === "wl") { type = `wedge_left_${w}x${h}`; wedgeSide = -1; }
+      else if (tcode === "wr") { type = `wedge_right_${w}x${h}`; wedgeSide = 1; }
+      else if (tcode === "ws") { type = `wedge_sym_${w}x${h}`; wedgeSide = 0; }
+      else if (tcode === "jp") { type = `jumper_${w}x${h}`; }
 
       let color = colToken || "light_gray";
       let rgb = null;
@@ -229,6 +240,9 @@
       if (matCode) obj.material = matNames[matCode] || "solid";
       if (topStudsL != null) obj.top_studs_L = topStudsL;
       if (inverted) obj.inverted = true;
+      if (legL != null) obj.leg_L = legL;
+      if (hasTopStud != null) obj.has_top_stud = hasTopStud;
+      if (wedgeSide != null) obj.wedge_side = wedgeSide;
       return obj;
     });
     const out = { baseplate_studs: plate, bricks };
@@ -522,6 +536,10 @@
     const tags = [];
     if (b.quality_tier === "gold") tags.push(`<span class="bp-tag tag-gold">GOLD ${b.quality_score || ""}</span>`);
     if (b.has_slopes) tags.push(`<span class="bp-tag tag-so101">Slopes</span>`);
+    if (b.has_arches) tags.push(`<span class="bp-tag tag-gold">Arches</span>`);
+    if (b.has_panels) tags.push(`<span class="bp-tag tag-plate">Panels</span>`);
+    if (b.has_wedges) tags.push(`<span class="bp-tag tag-so101">Wedges</span>`);
+    if (b.has_jumpers) tags.push(`<span class="bp-tag tag-bi">Jumper</span>`);
     if (b.has_rounds) tags.push(`<span class="bp-tag tag-plate">Rounds</span>`);
     if (b.has_tiles) tags.push(`<span class="bp-tag tag-bi">Tiles</span>`);
     if (b.has_transparent) tags.push(`<span class="bp-tag tag-plate">Glass</span>`);

@@ -94,11 +94,18 @@
       const isRound = ptype.startsWith("round_");
       const isRoundTile = ptype.startsWith("round_tile_");
       const isSlope = ptype.startsWith("slope_");
+      const isArch = ptype.startsWith("arch_");
+      const isPanel = ptype.startsWith("panel_") || ptype.startsWith("window_");
+      const isWedge = ptype.startsWith("wedge_");
+      const isJumper = ptype.startsWith("jumper_");
       const inverted = Boolean(b.inverted || ptype.startsWith("slope_inv_"));
       const topStudsL = isSlope
         ? (b.top_studs_L != null ? Number(b.top_studs_L) : (ptype.includes("_h2") ? 0 : 1))
         : origL;
-      const hasTopStuds = !(isTile || isRoundTile || (isSlope && !inverted && topStudsL <= 0));
+      const panelHasTop = isPanel ? Boolean(b.has_top_stud != null ? b.has_top_stud : ptype.startsWith("window_")) : false;
+      const legL = isArch ? Math.max(1, Number(b.leg_L) || 1) : 1;
+      const wedgeSide = isWedge ? (b.wedge_side != null ? Number(b.wedge_side) : (ptype.includes("_left") ? -1 : ptype.includes("_right") ? 1 : 0)) : 0;
+      const hasTopStuds = !(isTile || isRoundTile || (isPanel && !panelHasTop) || (isSlope && !inverted && topStudsL <= 0));
       const trueHex = rgbToHex(b.rgb);
       const hex = trueHex || BRICK_COLORS[b.color] || "#64748b";
       const [rr, gg, bb] = parseHex(hex);
@@ -107,7 +114,7 @@
         idx,
         id: b.id || `brick_${idx}`,
         type: ptype,
-        partKind: isSlope ? "slope" : isRound ? "round" : isTile ? "tile" : "brick",
+        partKind: isSlope ? "slope" : isRound ? "round" : isArch ? "arch" : isPanel ? "panel" : isWedge ? "wedge" : isJumper ? "jumper" : isTile ? "tile" : "brick",
         colorName: b.ldraw_color_name || b.color || "gray",
         hex,
         isDarkCol: luma < 52,
@@ -120,6 +127,9 @@
         heightPlates: hp,
         topStudsL,
         inverted,
+        legL,
+        panelHasTop,
+        wedgeSide,
         hasTopStuds,
         bx: Number(bx),
         by: Number(by),
@@ -290,6 +300,211 @@
       }
     }
     return [...ptsNegY, ...ptsPosY];
+  }
+
+  // Helper: draw an axis-aligned 3D sub-box with consistent shading
+  function drawSubBox3D(ctx, bx0, by0, bx1, by1, bz0, bz1, proj, sinA, cosA, hex, material, isDarkCol, strokeCol, strokeW) {
+    const p000 = proj(bx0, by0, bz0), p100 = proj(bx1, by0, bz0);
+    const p110 = proj(bx1, by1, bz0), p010 = proj(bx0, by1, bz0);
+    const p001 = proj(bx0, by0, bz1), p101 = proj(bx1, by0, bz1);
+    const p111 = proj(bx1, by1, bz1), p011 = proj(bx0, by1, bz1);
+    const dq = (pts, fill) => {
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+      if (strokeCol) { ctx.strokeStyle = strokeCol; ctx.lineWidth = strokeW; ctx.stroke(); }
+    };
+    const sideX = shadeHex(hex, sinA >= 0 ? 0.84 : 0.72, isDarkCol ? 8 : 0);
+    const sideY = shadeHex(hex, cosA >= 0 ? 0.70 : 0.82, isDarkCol ? 6 : 0);
+    const topF = shadeHex(hex, material === "metallic" ? 1.15 : 1.06, isDarkCol ? 16 : 6);
+    if (sinA >= 0) dq([p100, p110, p111, p101], sideX);
+    else dq([p000, p010, p011, p001], sideX);
+    if (cosA >= 0) dq([p010, p110, p111, p011], sideY);
+    else dq([p000, p100, p101, p001], sideY);
+    dq([p001, p101, p111, p011], topF);
+    return [p000, p100, p110, p010, p001, p101, p111, p011];
+  }
+
+  // Helper: draw 3D Hollow Arch (left leg + right leg + top lintel bridge + full top studs)
+  function drawArchPart3D(ctx, b, z0, z1, proj, sinA, cosA, scale, sinE, cosE, strokeCol, strokeW, drawStuds, occupiedStuds) {
+    const leg = Math.min(b.legL || 1, Math.max(1, Math.floor((Math.max(b.w, b.h) - 1) / 2)));
+    const bridgeZ = Math.max(z0 + PLATE_TO_STUD, z1 - PLATE_TO_STUD);
+    const boxes = [];
+    if (b.yaw % 2 === 0) {
+      // Spans along X
+      boxes.push([b.x0, b.y0, b.x0 + leg, b.y1, z0, bridgeZ]);
+      boxes.push([b.x1 - leg, b.y0, b.x1, b.y1, z0, bridgeZ]);
+    } else {
+      // Spans along Y
+      boxes.push([b.x0, b.y0, b.x1, b.y0 + leg, z0, bridgeZ]);
+      boxes.push([b.x0, b.y1 - leg, b.x1, b.y1, z0, bridgeZ]);
+    }
+    // Order legs back-to-front relative to camera
+    boxes.sort((a, c) => ((a[0] + a[2]) * 0.5 * sinA + (a[1] + a[3]) * 0.5 * cosA) - ((c[0] + c[2]) * 0.5 * sinA + (c[1] + c[3]) * 0.5 * cosA));
+    boxes.push([b.x0, b.y0, b.x1, b.y1, bridgeZ, z1]);
+    let pts = [];
+    for (const bx of boxes) {
+      pts = pts.concat(drawSubBox3D(ctx, bx[0], bx[1], bx[2], bx[3], bx[4], bx[5], proj, sinA, cosA, b.hex, b.material, b.isDarkCol, strokeCol, strokeW));
+    }
+    if (drawStuds && scale >= 4.0) {
+      const studRx = Math.max(1.2, 0.27 * scale);
+      const studRy = Math.max(0.65, studRx * sinE);
+      const studH = Math.max(0.9, 0.17 * scale * cosE);
+      const zTopKey = Math.round(b.z1p);
+      for (let ix = 0; ix < b.w; ix++) {
+        for (let iy = 0; iy < b.h; iy++) {
+          const wx = b.x0 + ix + 0.5, wy = b.y0 + iy + 0.5;
+          if (occupiedStuds && occupiedStuds.has(`${Math.round(wx * 2)},${Math.round(wy * 2)},${zTopKey}`)) continue;
+          const [sx, sy] = proj(wx, wy, z1);
+          ctx.fillStyle = shadeHex(b.hex, 0.78);
+          ctx.fillRect(sx - studRx, sy - studH, studRx * 2, studH);
+          ctx.fillStyle = shadeHex(b.hex, 1.12, 8);
+          ctx.beginPath(); ctx.ellipse(sx, sy - studH, studRx, studRy, 0, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+    return pts;
+  }
+
+  // Helper: draw 3D Thin Wall Panel or Architectural Framed Window
+  function drawPanelPart3D(ctx, b, z0, z1, proj, sinA, cosA, scale, sinE, cosE, strokeCol, strokeW, drawStuds, occupiedStuds) {
+    const wt = 0.24;
+    const baseH = Math.min(PLATE_TO_STUD * 0.7, (z1 - z0) * 0.28);
+    let pts = drawSubBox3D(ctx, b.x0, b.y0, b.x1, b.y1, z0, z0 + baseH, proj, sinA, cosA, b.hex, b.material, b.isDarkCol, strokeCol, strokeW);
+    if (!b.panelHasTop) {
+      // Thin vertical wall along local -Y rotated by b.yaw
+      let wx0 = b.x0, wy0 = b.y0, wx1 = b.x1, wy1 = b.y1;
+      if (b.yaw === 0) wy1 = b.y0 + wt;
+      else if (b.yaw === 1) wx0 = b.x1 - wt;
+      else if (b.yaw === 2) wy0 = b.y1 - wt;
+      else wx1 = b.x0 + wt;
+      pts = pts.concat(drawSubBox3D(ctx, wx0, wy0, wx1, wy1, z0 + baseH, z1, proj, sinA, cosA, b.hex, b.material, b.isDarkCol, strokeCol, strokeW));
+    } else {
+      // Architectural window frame: left & right jambs + recessed center glass + top lintel
+      const topH = Math.min(PLATE_TO_STUD * 0.8, (z1 - z0) * 0.22);
+      const jw = 0.28;
+      if (b.yaw % 2 === 0) {
+        const jambs = [
+          [b.x0, b.y0, b.x0 + jw, b.y1],
+          [b.x1 - jw, b.y0, b.x1, b.y1],
+        ].sort((a, c) => ((a[0] + a[2]) * 0.5 * sinA) - ((c[0] + c[2]) * 0.5 * sinA));
+        pts = pts.concat(drawSubBox3D(ctx, jambs[0][0], jambs[0][1], jambs[0][2], jambs[0][3], z0 + baseH, z1 - topH, proj, sinA, cosA, b.hex, b.material, b.isDarkCol, strokeCol, strokeW));
+        ctx.save(); ctx.globalAlpha *= 0.42;
+        drawSubBox3D(ctx, b.x0 + jw, b.by - 0.1, b.x1 - jw, b.by + 0.1, z0 + baseH, z1 - topH, proj, sinA, cosA, "#93c5fd", "transparent", false, strokeCol, strokeW * 0.6);
+        ctx.restore();
+        pts = pts.concat(drawSubBox3D(ctx, jambs[1][0], jambs[1][1], jambs[1][2], jambs[1][3], z0 + baseH, z1 - topH, proj, sinA, cosA, b.hex, b.material, b.isDarkCol, strokeCol, strokeW));
+      } else {
+        const jambs = [
+          [b.x0, b.y0, b.x1, b.y0 + jw],
+          [b.x0, b.y1 - jw, b.x1, b.y1],
+        ].sort((a, c) => ((a[1] + a[3]) * 0.5 * cosA) - ((c[1] + c[3]) * 0.5 * cosA));
+        pts = pts.concat(drawSubBox3D(ctx, jambs[0][0], jambs[0][1], jambs[0][2], jambs[0][3], z0 + baseH, z1 - topH, proj, sinA, cosA, b.hex, b.material, b.isDarkCol, strokeCol, strokeW));
+        ctx.save(); ctx.globalAlpha *= 0.42;
+        drawSubBox3D(ctx, b.bx - 0.1, b.y0 + jw, b.bx + 0.1, b.y1 - jw, z0 + baseH, z1 - topH, proj, sinA, cosA, "#93c5fd", "transparent", false, strokeCol, strokeW * 0.6);
+        ctx.restore();
+        pts = pts.concat(drawSubBox3D(ctx, jambs[1][0], jambs[1][1], jambs[1][2], jambs[1][3], z0 + baseH, z1 - topH, proj, sinA, cosA, b.hex, b.material, b.isDarkCol, strokeCol, strokeW));
+      }
+      pts = pts.concat(drawSubBox3D(ctx, b.x0, b.y0, b.x1, b.y1, z1 - topH, z1, proj, sinA, cosA, b.hex, b.material, b.isDarkCol, strokeCol, strokeW));
+      if (drawStuds && scale >= 4.0) {
+        const studRx = Math.max(1.2, 0.27 * scale);
+        const studRy = Math.max(0.65, studRx * sinE);
+        const studH = Math.max(0.9, 0.17 * scale * cosE);
+        const zTopKey = Math.round(b.z1p);
+        for (let ix = 0; ix < b.w; ix++) {
+          for (let iy = 0; iy < b.h; iy++) {
+            const wx = b.x0 + ix + 0.5, wy = b.y0 + iy + 0.5;
+            if (occupiedStuds && occupiedStuds.has(`${Math.round(wx * 2)},${Math.round(wy * 2)},${zTopKey}`)) continue;
+            const [sx, sy] = proj(wx, wy, z1);
+            ctx.fillStyle = shadeHex(b.hex, 0.78);
+            ctx.fillRect(sx - studRx, sy - studH, studRx * 2, studH);
+            ctx.fillStyle = shadeHex(b.hex, 1.12, 8);
+            ctx.beginPath(); ctx.ellipse(sx, sy - studH, studRx, studRy, 0, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      }
+    }
+    return pts;
+  }
+
+  // Helper: draw 3D Tapered Wedge Prism (wide -X, narrow 1-stud +X, side=-1/0/+1)
+  function drawWedgePart3D(ctx, b, z0, z1, proj, az, scale, sinE, cosE, strokeCol, strokeW, drawStuds, occupiedStuds) {
+    const L = b.origL, W = b.origW;
+    const x0 = -L / 2, x1 = L / 2, y0 = -W / 2, y1 = W / 2;
+    let ny0, ny1;
+    if (b.wedgeSide < 0) { ny0 = y0; ny1 = y0 + 1; }
+    else if (b.wedgeSide > 0) { ny0 = y1 - 1; ny1 = y1; }
+    else { ny0 = -0.5; ny1 = 0.5; }
+    const poly = [[x0, y0], [x1, ny0], [x1, ny1], [x0, y1]];
+    const cYaw = [1, 0, -1, 0][b.yaw];
+    const sYaw = [0, 1, 0, -1][b.yaw];
+    const toW = (lx, ly, zz) => proj(b.bx + lx * cYaw - ly * sYaw, b.by + lx * sYaw + ly * cYaw, zz);
+    const bot = poly.map(([x, y]) => toW(x, y, z0));
+    const top = poly.map(([x, y]) => toW(x, y, z1));
+    const vx = Math.sin(az), vy = Math.cos(az);
+    const dq = (pts, fill) => {
+      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+      if (strokeCol) { ctx.strokeStyle = strokeCol; ctx.lineWidth = strokeW; ctx.stroke(); }
+    };
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      const ex = poly[j][0] - poly[i][0], ey = poly[j][1] - poly[i][1];
+      const nl = Math.hypot(ex, ey) || 1;
+      const lnx = ey / nl, lny = -ex / nl;
+      const wnx = lnx * cYaw - lny * sYaw, wny = lnx * sYaw + lny * cYaw;
+      if (wnx * vx + wny * vy > -0.05) {
+        dq([bot[i], bot[j], top[j], top[i]], shadeHex(b.hex, 0.74 + 0.14 * Math.max(0, wnx * vx + wny * vy)));
+      }
+    }
+    dq(top, shadeHex(b.hex, b.material === "metallic" ? 1.15 : 1.07, 6));
+    if (drawStuds && scale >= 4.0) {
+      const studRx = Math.max(1.2, 0.27 * scale);
+      const studRy = Math.max(0.65, studRx * sinE);
+      const studH = Math.max(0.9, 0.17 * scale * cosE);
+      const zTopKey = Math.round(b.z1p);
+      for (let i = 0; i < L; i++) {
+        const u = (i + 0.5) / L;
+        const wHere = W * (1 - u) + 1 * u;
+        for (let j = 0; j < W; j++) {
+          const v = j + 0.5;
+          const inside = b.wedgeSide < 0 ? (v <= wHere + 0.18) : (b.wedgeSide > 0 ? ((W - v) <= wHere + 0.18) : (Math.abs(v - W / 2) <= wHere / 2 + 0.18));
+          if (!inside) continue;
+          const lx = x0 + i + 0.5, ly = y0 + j + 0.5;
+          const wx = b.bx + lx * cYaw - ly * sYaw;
+          const wy = b.by + lx * sYaw + ly * cYaw;
+          if (occupiedStuds && occupiedStuds.has(`${Math.round(wx * 2)},${Math.round(wy * 2)},${zTopKey}`)) continue;
+          const [sx, sy] = proj(wx, wy, z1);
+          ctx.fillStyle = shadeHex(b.hex, 0.78);
+          ctx.fillRect(sx - studRx, sy - studH, studRx * 2, studH);
+          ctx.fillStyle = shadeHex(b.hex, 1.12, 8);
+          ctx.beginPath(); ctx.ellipse(sx, sy - studH, studRx, studRy, 0, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+    return [...bot, ...top];
+  }
+
+  // Helper: draw 3D Half-Stud Centered Jumper Plate (smooth plate + single dead-center stud)
+  function drawJumperPart3D(ctx, b, z0, z1, proj, sinA, cosA, scale, sinE, cosE, strokeCol, strokeW, drawStuds, occupiedStuds) {
+    const pts = drawSubBox3D(ctx, b.x0, b.y0, b.x1, b.y1, z0, z1, proj, sinA, cosA, b.hex, b.material, b.isDarkCol, strokeCol, strokeW);
+    if (drawStuds && scale >= 4.0) {
+      const zTopKey = Math.round(b.z1p);
+      if (!occupiedStuds || !occupiedStuds.has(`${Math.round(b.bx * 2)},${Math.round(b.by * 2)},${zTopKey}`)) {
+        const studRx = Math.max(1.2, 0.27 * scale);
+        const studRy = Math.max(0.65, studRx * sinE);
+        const studH = Math.max(0.9, 0.17 * scale * cosE);
+        const [sx, sy] = proj(b.bx, b.by, z1);
+        ctx.fillStyle = shadeHex(b.hex, 0.78);
+        ctx.fillRect(sx - studRx, sy - studH, studRx * 2, studH);
+        ctx.fillStyle = shadeHex(b.hex, 1.14, 10);
+        ctx.beginPath(); ctx.ellipse(sx, sy - studH, studRx, studRy, 0, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    return pts;
   }
 
   function buildAdjacency(connections) {
@@ -1060,6 +1275,21 @@
           if (alpha < 0.99) ctx.restore();
           continue;
         }
+        if (b.partKind === "arch" || b.partKind === "panel" || b.partKind === "wedge" || b.partKind === "jumper") {
+          let hitPts;
+          if (b.partKind === "arch") hitPts = drawArchPart3D(ctx, b, z0, z1, proj, sinA, cosA, scale, sinE, cosE, strokeCol, strokeW, true, occupiedStuds);
+          else if (b.partKind === "panel") hitPts = drawPanelPart3D(ctx, b, z0, z1, proj, sinA, cosA, scale, sinE, cosE, strokeCol, strokeW, true, occupiedStuds);
+          else if (b.partKind === "wedge") hitPts = drawWedgePart3D(ctx, b, z0, z1, proj, az, scale, sinE, cosE, strokeCol, strokeW, true, occupiedStuds);
+          else hitPts = drawJumperPart3D(ctx, b, z0, z1, proj, sinA, cosA, scale, sinE, cosE, strokeCol, strokeW, true, occupiedStuds);
+          let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+          for (const p of hitPts) {
+            if (p[0] < minX) minX = p[0]; if (p[0] > maxX) maxX = p[0];
+            if (p[1] < minY) minY = p[1]; if (p[1] > maxY) maxY = p[1];
+          }
+          this._hitPolys.push({ brick: b, polys: [[[minX, minY], [maxX, minY], [maxX, maxY], [minX, maxY]]], minX, maxX, minY, maxY });
+          if (alpha < 0.99) ctx.restore();
+          continue;
+        }
 
         const qX = sinA >= 0
           ? [proj(x1, y0, z1), proj(x1, y1, z1), proj(x1, y1, z0), proj(x1, y0, z0)]
@@ -1377,6 +1607,26 @@
       }
       if (b.partKind === "slope") {
         drawSlopePart3D(ctx, b, b.z0, b.z1, proj, az, scale, sinE, cosE, edgeCol, 0.6, drawStuds, null);
+        if (isTrans) ctx.restore();
+        continue;
+      }
+      if (b.partKind === "arch") {
+        drawArchPart3D(ctx, b, b.z0, b.z1, proj, sinA, cosA, scale, sinE, cosE, edgeCol, 0.6, drawStuds, null);
+        if (isTrans) ctx.restore();
+        continue;
+      }
+      if (b.partKind === "panel") {
+        drawPanelPart3D(ctx, b, b.z0, b.z1, proj, sinA, cosA, scale, sinE, cosE, edgeCol, 0.6, drawStuds, null);
+        if (isTrans) ctx.restore();
+        continue;
+      }
+      if (b.partKind === "wedge") {
+        drawWedgePart3D(ctx, b, b.z0, b.z1, proj, az, scale, sinE, cosE, edgeCol, 0.6, drawStuds, null);
+        if (isTrans) ctx.restore();
+        continue;
+      }
+      if (b.partKind === "jumper") {
+        drawJumperPart3D(ctx, b, b.z0, b.z1, proj, sinA, cosA, scale, sinE, cosE, edgeCol, 0.6, drawStuds, null);
         if (isTrans) ctx.restore();
         continue;
       }
