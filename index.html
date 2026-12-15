@@ -645,6 +645,45 @@
         <div class="wall-grid cols-auto" id="live-wall-grid"></div>
       </div>
 
+      <article class="panel attribution-panel" id="attribution-panel">
+        <div class="panel-head">
+          <div>
+            <span class="sec-kicker" data-i18n="attr.kicker">FAILURE ATTRIBUTION · VAL-48 · CASEBANK-V3 DEV · ARCHIVE</span>
+            <h2 data-i18n="attr.h2">Failure Attribution &amp; Error Diagnostics</h2>
+            <p data-i18n="attr.lead">Group strict-fail episodes by the first decisive error, then open Replay Theater on the turn where it happened.</p>
+          </div>
+          <div class="archive-counts" id="attr-counts"></div>
+        </div>
+        <div class="filter-row attr-filters">
+          <div class="segmented" id="attr-source" role="tablist" aria-label="Attribution source" data-i18n-aria-label="attr.sourceAria">
+            <button class="seg-btn active" type="button" data-source="val48" data-i18n="attr.src.val48">val-48 Checkpoints</button>
+            <button class="seg-btn" type="button" data-source="casebank_v3" data-i18n="attr.src.v3">Casebank-v3 Dev Oracle</button>
+            <button class="seg-btn" type="button" data-source="archive" data-i18n="attr.src.archive">Evaluation Archive</button>
+          </div>
+          <select id="attr-model" class="select-input" aria-label="Filter by model or checkpoint" data-i18n-aria-label="attr.modelAria">
+            <option value="ALL" data-i18n="attr.modelAll">All Models</option>
+          </select>
+          <button class="btn btn-sm btn-ghost" id="attr-refresh" type="button" data-i18n="attr.refresh">↻ Refresh</button>
+        </div>
+        <div id="attr-buckets" class="attr-buckets"></div>
+        <div class="table-wrap">
+          <table class="data-table attr-table">
+            <thead>
+              <tr>
+                <th data-i18n="attr.col.case">Case</th>
+                <th data-i18n="attr.col.model">Model / Mode</th>
+                <th data-i18n="attr.col.bucket">Failure Bucket</th>
+                <th data-i18n="attr.col.metrics">Stud / IoU</th>
+                <th data-i18n="attr.col.detail">Detail</th>
+                <th data-i18n="attr.col.action">Action</th>
+              </tr>
+            </thead>
+            <tbody id="attr-rows"></tbody>
+          </table>
+        </div>
+        <p class="attr-empty" id="attr-empty" hidden data-i18n="attr.empty">No failed episodes match this source.</p>
+      </article>
+
       <article class="panel archive-panel">
         <div class="panel-head">
           <div>
@@ -830,6 +869,7 @@
         <div class="rm-head-actions">
           <label class="chip-toggle"><input type="checkbox" id="rm-follow" checked><span data-i18n="replay.follow">Follow Latest</span></label>
           <button class="btn btn-sm btn-ghost" id="rm-pin-btn" type="button" data-i18n="replay.pinToWall">Pin to Wall</button>
+          <button class="btn btn-sm btn-ghost" id="rm-compare-btn" type="button" data-i18n="compare.open" data-i18n-title="compare.openTitle" title="Compare this run with another model, mode, or checkpoint">Compare</button>
           <button class="icon-close" id="rm-close" type="button" aria-label="Close modal" data-i18n-aria-label="cm.close">✕</button>
         </div>
       </div>
@@ -1027,6 +1067,116 @@
             <h3 data-i18n="bpm.bom">Bill of Materials (BOM)</h3>
             <div class="bp-bom-list" id="bpm-bom"></div>
           </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 6: SIDE-BY-SIDE DECISION DIFF ==================== -->
+  <div class="modal-backdrop" id="compare-modal" hidden>
+    <div class="modal-dialog modal-xxl cmp-dialog" role="dialog" aria-modal="true" aria-labelledby="cmp-title">
+      <div class="modal-header cmp-header">
+        <div class="cmp-title-block">
+          <div class="sec-kicker" data-i18n="compare.kicker">SIDE-BY-SIDE DECISION DIFF</div>
+          <h2 id="cmp-title">—</h2>
+          <p class="rm-sub" id="cmp-sub">—</p>
+        </div>
+        <div class="cmp-head-actions">
+          <label class="cmp-select-wrap">
+            <span data-i18n="compare.runA">Run A</span>
+            <select id="cmp-select-a" class="select-input" aria-label="Select run A" data-i18n-aria-label="compare.selectAriaA"></select>
+          </label>
+          <button class="btn btn-sm btn-ghost cmp-swap" id="cmp-swap" type="button" title="Swap runs" data-i18n-title="compare.swap" data-i18n-aria-label="compare.swap" aria-label="Swap runs">⇄</button>
+          <label class="cmp-select-wrap">
+            <span data-i18n="compare.runB">Run B</span>
+            <select id="cmp-select-b" class="select-input" aria-label="Select run B" data-i18n-aria-label="compare.selectAriaB"></select>
+          </label>
+          <label class="chip-toggle">
+            <input type="checkbox" id="cmp-show-all">
+            <span data-i18n="compare.showAll">Show all runs</span>
+          </label>
+          <button class="icon-close" id="cmp-close" type="button" aria-label="Close compare" data-i18n-aria-label="compare.close">✕</button>
+        </div>
+      </div>
+      <div class="modal-body cmp-body">
+        <div class="cmp-delta-bar" id="cmp-delta" aria-label="Episode delta summary" data-i18n-aria-label="compare.deltaAria"></div>
+        <div class="cmp-nav">
+          <label class="chip-toggle">
+            <input type="checkbox" id="cmp-sync" checked>
+            <span data-i18n="compare.sync">Sync Turn Index</span>
+          </label>
+          <button class="btn btn-sm btn-ghost" id="cmp-jump" type="button" data-i18n="compare.firstDiv">Jump to First Divergence</button>
+          <span class="cmp-chip is-info" id="cmp-diverged" hidden data-i18n="compare.diverged">DIVERGED</span>
+          <label class="chip-toggle">
+            <input type="checkbox" id="cmp-overlays" checked>
+            <span data-i18n="compare.overlays">Overlays</span>
+          </label>
+          <div class="cmp-steppers">
+            <div class="cmp-stepper">
+              <span class="cmp-step-name" data-i18n="compare.turnA">Turn A</span>
+              <button class="btn btn-sm btn-ghost" id="cmp-prev-a" type="button" aria-label="Previous turn on Run A" data-i18n-aria-label="compare.prevA">‹</button>
+              <input type="range" id="cmp-slider-a" min="0" max="0" value="0" aria-label="Run A turn timeline" data-i18n-aria-label="compare.sliderA">
+              <button class="btn btn-sm btn-ghost" id="cmp-next-a" type="button" aria-label="Next turn on Run A" data-i18n-aria-label="compare.nextA">›</button>
+              <span class="mono" id="cmp-label-a">0 / 0</span>
+            </div>
+            <div class="cmp-stepper">
+              <span class="cmp-step-name" data-i18n="compare.turnB">Turn B</span>
+              <button class="btn btn-sm btn-ghost" id="cmp-prev-b" type="button" aria-label="Previous turn on Run B" data-i18n-aria-label="compare.prevB">‹</button>
+              <input type="range" id="cmp-slider-b" min="0" max="0" value="0" aria-label="Run B turn timeline" data-i18n-aria-label="compare.sliderB">
+              <button class="btn btn-sm btn-ghost" id="cmp-next-b" type="button" aria-label="Next turn on Run B" data-i18n-aria-label="compare.nextB">›</button>
+              <span class="mono" id="cmp-label-b">0 / 0</span>
+            </div>
+          </div>
+        </div>
+        <div class="cmp-stage" id="cmp-stage">
+          <section class="cmp-col" id="cmp-col-a" aria-label="Run A" data-i18n-aria-label="compare.runA">
+            <div class="cmp-col-kicker" data-i18n="compare.colA">Left · Run A</div>
+            <div class="cmp-badges" id="cmp-a-badges"></div>
+            <div class="cmp-turn-line" id="cmp-a-turn"></div>
+            <div class="cmp-cams">
+              <figure class="cam-box cmp-cam">
+                <figcaption><span data-i18n="compare.head">HEAD</span></figcaption>
+                <div class="cam-stage">
+                  <img id="cmp-a-head" alt="Head camera" data-i18n-alt="compare.altHead">
+                  <svg id="cmp-a-head-overlay" class="cam-overlay" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
+                  <div class="cam-empty" id="cmp-a-head-empty" hidden data-i18n="compare.awaitHead">Awaiting frame…</div>
+                </div>
+              </figure>
+              <figure class="cam-box cmp-cam">
+                <figcaption><span data-i18n="compare.wrist">WRIST</span></figcaption>
+                <div class="cam-stage">
+                  <img id="cmp-a-wrist" alt="Wrist camera" data-i18n-alt="compare.altWrist">
+                  <svg id="cmp-a-wrist-overlay" class="cam-overlay" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
+                  <div class="cam-empty" id="cmp-a-wrist-empty" hidden data-i18n="compare.awaitWrist">No wrist frame on this turn</div>
+                </div>
+              </figure>
+            </div>
+            <div class="cmp-decision" id="cmp-a-decision"></div>
+          </section>
+          <section class="cmp-col" id="cmp-col-b" aria-label="Run B" data-i18n-aria-label="compare.runB">
+            <div class="cmp-col-kicker" data-i18n="compare.colB">Right · Run B</div>
+            <div class="cmp-badges" id="cmp-b-badges"></div>
+            <div class="cmp-turn-line" id="cmp-b-turn"></div>
+            <div class="cmp-cams">
+              <figure class="cam-box cmp-cam">
+                <figcaption><span data-i18n="compare.head">HEAD</span></figcaption>
+                <div class="cam-stage">
+                  <img id="cmp-b-head" alt="Head camera" data-i18n-alt="compare.altHead">
+                  <svg id="cmp-b-head-overlay" class="cam-overlay" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
+                  <div class="cam-empty" id="cmp-b-head-empty" hidden data-i18n="compare.awaitHead">Awaiting frame…</div>
+                </div>
+              </figure>
+              <figure class="cam-box cmp-cam">
+                <figcaption><span data-i18n="compare.wrist">WRIST</span></figcaption>
+                <div class="cam-stage">
+                  <img id="cmp-b-wrist" alt="Wrist camera" data-i18n-alt="compare.altWrist">
+                  <svg id="cmp-b-wrist-overlay" class="cam-overlay" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
+                  <div class="cam-empty" id="cmp-b-wrist-empty" hidden data-i18n="compare.awaitWrist">No wrist frame on this turn</div>
+                </div>
+              </figure>
+            </div>
+            <div class="cmp-decision" id="cmp-b-decision"></div>
+          </section>
         </div>
       </div>
     </div>

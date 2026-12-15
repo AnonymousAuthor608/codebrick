@@ -82,6 +82,13 @@
     openRunId: null,
     openRunData: null,
     rmIndex: 0,
+    rmJumpTurn: null,
+    attrSource: "val48",
+    attrModel: "ALL",
+    attrBucket: "ALL",
+    attribution: null,
+    attrBundle: null,
+    attrLoaded: {},
     rmTimer: null,
     rmExpandThink: false,
     rmThinkUserSet: false,
@@ -96,6 +103,29 @@
     caseSplitBpViewer: null,
     cmTrackVPage: 0,
     cmSplitShowBp: false,
+    cmp: {
+      open: false,
+      caseId: "",
+      showAll: false,
+      sync: true,
+      overlays: true,
+      focus: "a",
+      indexA: 0,
+      indexB: 0,
+      runA: null,
+      runB: null,
+      dataA: null,
+      dataB: null,
+      errA: "",
+      errB: "",
+      genA: 0,
+      genB: 0,
+      cache: {},
+      userPickedB: false,
+    },
+    cmpVal48: null,
+    cmpVal48Pending: false,
+    cmpVal48Full: false,
   };
 
   function toast(msg) {
@@ -123,9 +153,12 @@
       return `./data/cases/${encodeURIComponent(cid)}.json`;
     }
     if (clean === "/api/live/runs") return "./data/live/runs.json";
+    if (clean === "/api/attribution") return "./data/attribution.json";
     if (clean === "/api/live/run") {
       const qs = String(url || "").split("?")[1] || "";
       const id = new URLSearchParams(qs).get("id") || "";
+      const detailUrl = staticDetailForRun(id);
+      if (detailUrl) return detailUrl;
       const hit = state.runs.find((r) => r.id === id) || (state.openCase?.runs || []).find((r) => r.id === id);
       if (hit?.static_detail_url) return hit.static_detail_url;
       return `./data/live/run/${encodeURIComponent(id)}.json`;
@@ -244,7 +277,10 @@
 
     if (tab === "casebank" && !state.cases.length) loadCases();
     if (tab === "blueprints") window.CodebrickBlueprintsTab?.onActivate?.();
-    if (tab === "live") refreshLive(false);
+    if (tab === "live") {
+      refreshLive(false);
+      if (!state.attrLoaded[state.attrSource]) loadAttribution(false);
+    }
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -2095,52 +2131,7 @@
         visCard.hidden = true;
       }
 
-      if (d.runs?.length) {
-        const sortedRuns = [...d.runs].sort((a, b) => {
-          const ra = a.mode === "rua-efe" ? 3 : a.mode === "rua-pure" ? 2 : 1;
-          const rb = b.mode === "rua-efe" ? 3 : b.mode === "rua-pure" ? 2 : 1;
-          if (rb !== ra) return rb - ra;
-          const sa = a.state === "success" ? 2 : a.state === "failed" ? 1 : 0;
-          const sb = b.state === "success" ? 2 : b.state === "failed" ? 1 : 0;
-          return sb - sa;
-        });
-        $("cm-runs").innerHTML = sortedRuns
-          .map((r) => {
-            const studPct = r.stud_recall != null ? `${(r.stud_recall * 100).toFixed(0)}%` : "—";
-            const giouPct = r.geometry_iou != null ? `${(r.geometry_iou * 100).toFixed(0)}%` : "—";
-            const costStr = r.cost_usd != null ? `$${Number(r.cost_usd).toFixed(3)}` : "—";
-            const modeBadge = `<span class="badge ${r.mode === "rua-efe" ? "badge-emerald" : r.mode === "rua-pure" ? "badge-A" : "badge-dev"}">${esc(r.mode)}</span>`;
-            const roleBadge = r.paired_role ? `<span class="badge badge-dev">${esc(r.paired_role)}</span>` : "";
-            const vdrPill = r.vdr_declared_done ? `<span class="eval-mini-pill warn">VDR</span>` : "";
-            const brkPill = r.protected_edge_breaks != null && r.protected_edge_breaks > 0 ? `<span class="eval-mini-pill fail">${r.protected_edge_breaks} ${esc(tr("cm.brk", "brk"))}</span>` : "";
-            return `
-          <div class="cm-run-card">
-            ${r.head_url ? `<img class="cm-run-thumb" src="${esc(r.head_url)}" alt="${esc(r.label)}" loading="lazy">` : ""}
-            <div class="cm-run-info">
-              <div class="cm-run-top">
-                <span class="badge badge-${r.state}">${stateLabel(r.state)}</span>
-                ${modeBadge}${roleBadge}${vdrPill}${brkPill}
-              </div>
-              <div class="cm-run-model"><strong>${esc(r.model)}</strong> · <span class="mono">${r.turns}t · ${r.sim_time_s}s · ${costStr}</span></div>
-              <div class="cm-run-metrics mono">
-                <span>${esc(tr("cm.stud", "Stud"))} <strong>${studPct}</strong></span>
-                <span>${esc(tr("cm.iou", "IoU"))} <strong>${giouPct}</strong></span>
-                <span style="color:var(--dim)">${esc(r.stop_reason || "")}</span>
-              </div>
-            </div>
-            <button class="btn btn-xs btn-glow" data-open-run="${esc(r.id)}">${esc(tr("cm.replay", "Replay"))}</button>
-          </div>`;
-          })
-          .join("");
-        $("cm-runs").querySelectorAll("[data-open-run]").forEach((btn) => {
-          btn.onclick = () => {
-            $("case-modal").hidden = true;
-            openRunModal(btn.dataset.openRun);
-          };
-        });
-      } else {
-        $("cm-runs").innerHTML = `<span style="font-size:12px;color:var(--dim)">${esc(tr("cm.noRuns", "No real model evaluation runs recorded for this task yet."))}</span>`;
-      }
+      renderCaseRuns(d);
 
       $("cm-hashes").innerHTML = `
         <div>active_packet: ${esc(d.active_packet)}</div>
@@ -2500,6 +2491,7 @@
       return;
     }
 
+    const cmpCounts = compareCountMap();
     grid.innerHTML = filtered
       .map((r) => {
         const pinned = state.pinnedRunIds.has(r.id);
@@ -2523,6 +2515,7 @@
             </div>
             <div class="run-card-actions">
               <button class="btn btn-sm btn-glow" style="flex:1;justify-content:center" data-inspect="${esc(r.id)}">${esc(tr("arch.open", "Open Theater"))}</button>
+              ${(cmpCounts.get(r.case) || 0) >= 2 ? `<button class="btn btn-sm btn-ghost" data-compare="${esc(r.id)}" data-case="${esc(r.case)}">${esc(tr("compare.open", "Compare"))}</button>` : ""}
               <button class="btn btn-sm btn-ghost" data-pin="${esc(r.id)}">${esc(pinned ? tr("arch.pinned", "Pinned ✓") : tr("arch.pin", "Pin"))}</button>
             </div>
           </div>
@@ -2531,7 +2524,1255 @@
       .join("");
 
     grid.querySelectorAll("[data-inspect]").forEach((el) => { el.onclick = () => openRunModal(el.dataset.inspect); });
+    grid.querySelectorAll("[data-compare]").forEach((el) => {
+      el.onclick = (ev) => {
+        ev.stopPropagation();
+        openCompareModal({ runId: el.dataset.compare, caseId: el.dataset.case });
+      };
+    });
     grid.querySelectorAll("[data-pin]").forEach((el) => { el.onclick = () => togglePin(el.dataset.pin); });
+  }
+
+  /* ==================== FAILURE ATTRIBUTION ==================== */
+  function attrBucketName(code) {
+    return tr(`attr.bucket.${code}`, code);
+  }
+
+  function filterAttributionPayload(payload, model) {
+    if (!payload || !model || model === "ALL") return payload;
+    const cases = (payload.cases || []).filter((c) => c.model === model);
+    const models = (payload.models || []).filter((m) => m.model === model);
+    const counts = {};
+    cases.forEach((c) => { counts[c.reason_code] = (counts[c.reason_code] || 0) + 1; });
+    const n = cases.length;
+    const buckets = Object.keys(counts).map((code) => ({
+      code,
+      count: counts[code],
+      pct: n ? Math.round((1000 * counts[code]) / n) / 10 : 0,
+    }));
+    return {
+      ...payload,
+      model,
+      models,
+      cases,
+      buckets,
+      totals: {
+        episodes: models.reduce((sum, row) => sum + Number(row.total || 0), 0),
+        strict_pass: models.reduce((sum, row) => sum + Number(row.strict_pass || 0), 0),
+        failed: n,
+      },
+    };
+  }
+
+  function openAttributionReplay(row) {
+    if (!row?.run_id) return;
+    if (IS_STATIC && !state.runs.some((run) => run.id === row.run_id)) {
+      toast(tr("attr.replayLiveOnly", "This replay opens in the live studio."));
+      return;
+    }
+    const opts = row.fail_turn == null ? undefined : { turnIdx: row.fail_turn };
+    openRunModal(row.run_id, opts);
+  }
+
+  async function loadAttribution(force = false) {
+    const empty = $("attr-empty");
+    const rows = $("attr-rows");
+    if (empty) {
+      empty.hidden = false;
+      empty.textContent = tr("attr.loading", "Scanning failure diagnostics…");
+    }
+    if (rows) rows.innerHTML = "";
+    try {
+      if (IS_STATIC) {
+        if (!state.attrBundle) state.attrBundle = await api("/api/attribution");
+        const block = state.attrBundle?.[state.attrSource] || null;
+        state.attribution = block
+          ? filterAttributionPayload(block, state.attrModel)
+          : {
+              source: state.attrSource,
+              models: [],
+              available_models: (state.attrBundle?.val48?.available_models) || [],
+              buckets: [],
+              cases: [],
+              totals: { episodes: 0, strict_pass: 0, failed: 0 },
+              static_note: state.attrSource === "casebank_v3" ? "oracle" : null,
+            };
+      } else {
+        const q = new URLSearchParams({ source: state.attrSource, model: state.attrModel });
+        if (force) q.set("force", "1");
+        state.attribution = await api(`/api/attribution?${q.toString()}`);
+      }
+      state.attrLoaded[state.attrSource] = true;
+      renderAttribution();
+      onCompareCatalogUpdated();
+    } catch (err) {
+      state.attribution = null;
+      if (empty) {
+        empty.hidden = false;
+        empty.textContent = tr("attr.error", "Attribution unavailable: {msg}", { msg: err.message });
+      }
+    }
+  }
+
+  function renderAttribution() {
+    const data = state.attribution;
+    const empty = $("attr-empty");
+    const rows = $("attr-rows");
+    const bucketsEl = $("attr-buckets");
+    const countsEl = $("attr-counts");
+    const modelSel = $("attr-model");
+    if (!rows || !data) {
+      if (empty && !data) return;
+      return;
+    }
+    const available = data.available_models || (data.models || []).map((m) => m.model);
+    if (modelSel) {
+      const current = state.attrModel || "ALL";
+      const opts = [`<option value="ALL">${esc(tr("attr.modelAll", "All Models"))}</option>`]
+        .concat(available.map((name) => `<option value="${esc(name)}">${esc(name)}</option>`));
+      modelSel.innerHTML = opts.join("");
+      modelSel.value = available.includes(current) || current === "ALL" ? current : "ALL";
+      state.attrModel = modelSel.value;
+    }
+    const totals = data.totals || {};
+    const vdrRows = data.models || [];
+    const vdrNumer = vdrRows.reduce((sum, row) => sum + Number(row.vdr_rate || 0) * Number(row.total || 0), 0);
+    const vdrDenom = vdrRows.reduce((sum, row) => sum + Number(row.total || 0), 0);
+    const vdrPct = vdrDenom ? `${((100 * vdrNumer) / vdrDenom).toFixed(1)}%` : "—";
+    if (countsEl) {
+      countsEl.innerHTML = `<span class="badge badge-dev">${esc(tr("attr.summary", "{pass}/{total} strict pass · VDR {vdr}", { pass: totals.strict_pass || 0, total: totals.episodes || 0, vdr: vdrPct }))}</span>`;
+    }
+    const buckets = data.buckets || [];
+    if (bucketsEl) {
+      const bar = buckets.map((b) => {
+        const active = state.attrBucket === b.code ? " is-active" : "";
+        return `<button type="button" class="attr-c-${esc(b.code)}${active}" style="width:${Math.max(2, b.pct)}%" data-attr-bucket="${esc(b.code)}" title="${esc(tr("attr.bucketTip", "{name}: {count} episodes ({pct}%)", { name: attrBucketName(b.code), count: b.count, pct: b.pct }))}"></button>`;
+      }).join("");
+      const pills = buckets.map((b) => {
+        const active = state.attrBucket === b.code ? " is-active" : "";
+        return `<button type="button" class="attr-pill${active}" data-attr-bucket="${esc(b.code)}" title="${esc(tr(`attr.tip.${b.code}`, attrBucketName(b.code)))}"><span class="attr-swatch attr-c-${esc(b.code)}"></span>${esc(attrBucketName(b.code))} ${b.count}</button>`;
+      }).join("");
+      bucketsEl.innerHTML = `${bar ? `<div class="attr-bar">${bar}</div>` : ""}<div class="attr-pills">${pills}</div>`;
+      bucketsEl.querySelectorAll("[data-attr-bucket]").forEach((btn) => {
+        btn.onclick = () => {
+          state.attrBucket = state.attrBucket === btn.dataset.attrBucket ? "ALL" : btn.dataset.attrBucket;
+          renderAttribution();
+        };
+      });
+    }
+    let cases = data.cases || [];
+    if (state.attrBucket !== "ALL") cases = cases.filter((c) => c.reason_code === state.attrBucket);
+    if (!cases.length) {
+      rows.innerHTML = "";
+      if (empty) {
+        empty.hidden = false;
+        empty.textContent = data.static_note === "oracle"
+          ? tr("attr.staticOracle", "Casebank-v3 oracle diagnostics are available in the live studio.")
+          : tr("attr.empty", "No failed episodes match this source.");
+      }
+      return;
+    }
+    if (empty) empty.hidden = true;
+    const cmpCounts = compareCountMap();
+    rows.innerHTML = cases.map((c, idx) => {
+      const stud = c.stud_recall == null ? "—" : `${(Number(c.stud_recall) * 100).toFixed(0)}%`;
+      const iou = c.geometry_iou == null ? "—" : `${(Number(c.geometry_iou) * 100).toFixed(0)}%`;
+      const jump = c.run_id
+        ? (c.fail_turn == null
+          ? `<button type="button" class="btn btn-xs btn-glow attr-jump" data-attr-jump="${idx}">${esc(tr("attr.open", "Open Theater ▶"))}</button>`
+          : `<button type="button" class="btn btn-xs btn-glow attr-jump" data-attr-jump="${idx}">${esc(tr("attr.jump", "Jump to Turn #{n} ▶", { n: c.fail_turn }))}</button>`)
+        : `<span class="mono" style="color:var(--dim)">${esc(tr("attr.noReplay", "No replay"))}</span>`;
+      const compareBtn = c.run_id && (cmpCounts.get(c.case) || 0) >= 2
+        ? `<button type="button" class="btn btn-xs btn-ghost" data-attr-compare="${idx}">${esc(tr("compare.open", "Compare"))}</button>`
+        : "";
+      return `<tr>
+        <td><strong>${esc(c.case)}</strong><div class="mono" style="color:var(--dim);font-size:11px">${esc(c.category || "")}</div></td>
+        <td class="attr-model">${esc(c.model)}<div class="mono" style="color:var(--dim);font-size:11px">${esc(c.mode || "")}</div></td>
+        <td><span class="attr-pill" title="${esc(tr(`attr.tip.${c.reason_code}`, ""))}"><span class="attr-swatch attr-c-${esc(c.reason_code)}"></span>${esc(attrBucketName(c.reason_code))}</span></td>
+        <td class="mono">${stud} / ${iou}</td>
+        <td><div class="attr-detail" title="${esc(c.reason_detail || "")}">${esc(c.reason_detail || "")}</div></td>
+        <td><div class="attr-actions">${jump}${compareBtn}</div></td>
+      </tr>`;
+    }).join("");
+    rows.querySelectorAll("[data-attr-jump]").forEach((btn) => {
+      btn.onclick = () => openAttributionReplay(cases[Number(btn.dataset.attrJump)]);
+    });
+    rows.querySelectorAll("[data-attr-compare]").forEach((btn) => {
+      btn.onclick = () => {
+        const row = cases[Number(btn.dataset.attrCompare)];
+        if (row?.run_id) openCompareModal({ runId: row.run_id, caseId: row.case });
+      };
+    });
+  }
+
+  /* ==================== MODAL 6: SIDE-BY-SIDE DECISION DIFF ==================== */
+  function staticDetailForRun(id) {
+    if (!id) return "";
+    const lists = [state.runs, state.openCase && state.openCase.runs];
+    for (let i = 0; i < lists.length; i += 1) {
+      const list = lists[i] || [];
+      for (let j = 0; j < list.length; j += 1) {
+        const row = list[j];
+        if (row && (row.id === id || row.run_id === id) && row.static_detail_url) return row.static_detail_url;
+      }
+    }
+    const blocks = [];
+    if (state.attribution && state.attribution.cases) blocks.push(state.attribution.cases);
+    if (state.cmpVal48 && state.cmpVal48.cases) blocks.push(state.cmpVal48.cases);
+    if (state.attrBundle && typeof state.attrBundle === "object") {
+      Object.keys(state.attrBundle).forEach((key) => {
+        const block = state.attrBundle[key];
+        if (block && block.cases) blocks.push(block.cases);
+      });
+    }
+    for (let i = 0; i < blocks.length; i += 1) {
+      const cases = blocks[i] || [];
+      for (let j = 0; j < cases.length; j += 1) {
+        const row = cases[j];
+        if (row && (row.run_id === id || row.id === id) && row.static_detail_url) return row.static_detail_url;
+      }
+    }
+    return "";
+  }
+
+  function normalizeCandidate(raw, source) {
+    if (!raw || typeof raw !== "object") return null;
+    const id = raw.id || raw.run_id;
+    if (!id) return null;
+    const caseId = String(raw.case || raw.case_id || "");
+    return {
+      id: String(id),
+      caseId,
+      title: String(raw.title || raw.label || caseId || id),
+      model: String(raw.model || ""),
+      mode: String(raw.mode || ""),
+      state: String(raw.state || (raw.reason_code ? "failed" : "")),
+      batch: String(raw.batch_name || raw.batch || ""),
+      category: String(raw.category || ""),
+      paired_role: raw.paired_role ? String(raw.paired_role) : "",
+      updated: Number(raw.updated) || 0,
+      source: source || "",
+      static_detail_url: raw.static_detail_url || "",
+    };
+  }
+
+  function fillCandidate(prev, extra) {
+    const out = { ...prev };
+    Object.keys(extra).forEach((key) => {
+      const value = extra[key];
+      if (value == null || value === "") return;
+      if (out[key] == null || out[key] === "") out[key] = value;
+    });
+    if ((Number(extra.updated) || 0) > (Number(out.updated) || 0)) out.updated = extra.updated;
+    if (extra.static_detail_url && !out.static_detail_url) out.static_detail_url = extra.static_detail_url;
+    return out;
+  }
+
+  function addCandidate(map, raw, source) {
+    const cand = normalizeCandidate(raw, source);
+    if (!cand) return;
+    const prev = map.get(cand.id);
+    map.set(cand.id, prev ? fillCandidate(prev, cand) : cand);
+  }
+
+  function collectCompareCandidates() {
+    const map = new Map();
+    (state.runs || []).forEach((row) => addCandidate(map, row, "live"));
+    ((state.openCase && state.openCase.runs) || []).forEach((row) => addCandidate(map, row, "case"));
+    if (state.attribution && state.attribution.cases) {
+      const source = state.attribution.source || state.attrSource || "attr";
+      state.attribution.cases.forEach((row) => addCandidate(map, row, source));
+    }
+    if (state.cmpVal48 && state.cmpVal48.cases) {
+      state.cmpVal48.cases.forEach((row) => addCandidate(map, row, "val48"));
+    }
+    if (state.attrBundle && typeof state.attrBundle === "object") {
+      Object.keys(state.attrBundle).forEach((key) => {
+        const block = state.attrBundle[key];
+        if (block && block.cases) block.cases.forEach((row) => addCandidate(map, row, key));
+      });
+    }
+    return [...map.values()];
+  }
+
+  function compareCountMap() {
+    const counts = new Map();
+    collectCompareCandidates().forEach((cand) => {
+      if (!cand.caseId) return;
+      counts.set(cand.caseId, (counts.get(cand.caseId) || 0) + 1);
+    });
+    return counts;
+  }
+
+  function shortRunId(id) {
+    const parts = String(id || "").split("/");
+    return parts[parts.length - 1] || String(id || "");
+  }
+
+  function stageOfCandidate(cand) {
+    const blob = [cand.model, cand.id, cand.batch, cand.title].join(" ").toLowerCase();
+    const hit = blob.match(/stage[-_ ]?(\d+)/);
+    return hit ? Number(hit[1]) : null;
+  }
+
+  function modeFamily(mode) {
+    const value = String(mode || "").toLowerCase();
+    if (value.includes("rua-efe") || value === "efe") return "efe";
+    if (value.includes("rua-pure") || value === "pure") return "pure";
+    if (value.startsWith("h0")) return "h0";
+    if (value.startsWith("h1")) return "h1";
+    return value;
+  }
+
+  function modesComplement(a, b) {
+    const left = modeFamily(a);
+    const right = modeFamily(b);
+    return (left === "efe" && right === "pure")
+      || (left === "pure" && right === "efe")
+      || (left === "h0" && right === "h1")
+      || (left === "h1" && right === "h0");
+  }
+
+  function sourceFamily(source) {
+    if (source === "val48") return "val48";
+    if (source === "casebank_v3") return "v3";
+    if (source === "live" || source === "case" || source === "archive" || source === "open") return "live";
+    return source || "";
+  }
+
+  function scorePeer(anchor, cand) {
+    if (!anchor || cand.id === anchor.id) return -1;
+    if (!anchor.caseId || cand.caseId !== anchor.caseId) return -1;
+    if (cand.state === "fixture") return 0.5;
+    let score = 1;
+    if (cand.mode && anchor.mode && cand.mode !== anchor.mode) score += 40;
+    if (modesComplement(anchor.mode, cand.mode)) score += 50;
+    const stageA = stageOfCandidate(anchor);
+    const stageB = stageOfCandidate(cand);
+    if (stageA != null && stageB != null && stageA !== stageB) score += 60;
+    else if (cand.model && anchor.model && cand.model !== anchor.model) score += 25;
+    const famA = sourceFamily(anchor.source);
+    const famB = sourceFamily(cand.source);
+    if (famA && famB && famA !== famB) score += 20;
+    if (cand.state === "success") score += 6;
+    else if (cand.state === "failed") score += 2;
+    if (cand.updated) score += Math.min(4, cand.updated / 1e12);
+    return score;
+  }
+
+  function seedCandidate(id) {
+    if (!id) return null;
+    const found = collectCompareCandidates().find((cand) => cand.id === id);
+    if (found) return found;
+    const cached = state.cmp.cache[id];
+    const meta = (cached && cached.meta) || (state.openRunId === id && state.openRunData ? state.openRunData.meta : null);
+    if (meta) return normalizeCandidate(meta, "open");
+    return normalizeCandidate({ id, case: state.cmp.caseId || "", title: state.cmp.caseId || shortRunId(id) }, "stub");
+  }
+
+  function pickComparePeer(anchorId, caseId) {
+    const all = collectCompareCandidates();
+    const anchor = all.find((cand) => cand.id === anchorId) || seedCandidate(anchorId);
+    const cid = caseId || (anchor && anchor.caseId) || "";
+    if (!anchor || !cid) return null;
+    if (!anchor.caseId) anchor.caseId = cid;
+    let best = null;
+    let bestScore = 0;
+    all.forEach((cand) => {
+      if (cand.id === anchorId || cand.caseId !== cid) return;
+      const score = scorePeer(anchor, cand);
+      if (score > bestScore) {
+        bestScore = score;
+        best = cand;
+      }
+    });
+    return best;
+  }
+
+  function pickComparePair(caseId) {
+    const all = collectCompareCandidates().filter((cand) => cand.caseId === caseId);
+    const pool = all.filter((cand) => cand.state !== "fixture");
+    const ranked = (pool.length ? pool : all).slice().sort((a, b) => {
+      const score = (cand) => {
+        let value = 0;
+        if (modeFamily(cand.mode) === "efe") value += 30;
+        else if (modeFamily(cand.mode) === "pure") value += 20;
+        if (cand.state === "success") value += 10;
+        if (cand.source === "live" || cand.source === "case") value += 4;
+        return value;
+      };
+      return score(b) - score(a);
+    });
+    const first = ranked[0] || null;
+    if (!first) return { a: null, b: null };
+    return { a: first, b: pickComparePeer(first.id, caseId) || ranked[1] || null };
+  }
+
+  function compareOptionLabel(cand) {
+    const bits = [cand.model || shortRunId(cand.id)];
+    if (cand.mode) bits.push(cand.mode);
+    if (cand.paired_role) bits.push(cand.paired_role);
+    if (cand.state) bits.push(stateLabel(cand.state));
+    if (cand.source === "val48") bits.push(tr("compare.srcVal", "val-48"));
+    else if (cand.source === "casebank_v3") bits.push(tr("compare.srcV3", "v3"));
+    else if (cand.batch) bits.push(cand.batch);
+    return bits.join(" · ");
+  }
+
+  function renderCompareSelect(sel, selectedId, allowEmpty) {
+    if (!sel) return;
+    const all = collectCompareCandidates();
+    [state.cmp.runA, state.cmp.runB].forEach((id) => {
+      if (id && !all.some((cand) => cand.id === id)) {
+        const seed = seedCandidate(id);
+        if (seed) all.push(seed);
+      }
+    });
+    const caseId = state.cmp.caseId || "";
+    let rows = all;
+    if (!state.cmp.showAll && caseId) {
+      const keep = new Set([state.cmp.runA, state.cmp.runB].filter(Boolean));
+      rows = all.filter((cand) => cand.caseId === caseId || keep.has(cand.id));
+    }
+    rows.sort((a, b) => (a.caseId || "").localeCompare(b.caseId || "")
+      || (a.model || "").localeCompare(b.model || "")
+      || (a.mode || "").localeCompare(b.mode || ""));
+    const groups = new Map();
+    rows.forEach((cand) => {
+      const key = cand.caseId || "—";
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(cand);
+    });
+    const placeholder = allowEmpty ? `<option value="">${esc(tr("compare.pickRun", "Select a run…"))}</option>` : "";
+    const html = placeholder + [...groups.entries()].map(([cid, items]) => {
+      const titled = items.find((item) => item.title && item.title !== cid);
+      const label = titled
+        ? tr("compare.group", "{case} · {title}", { case: cid, title: titled.title })
+        : `${cid === caseId ? tr("compare.sameCase", "Same case") + " · " : ""}${cid}`;
+      const opts = items.map((cand) => (
+        `<option value="${esc(cand.id)}" title="${esc(cand.id)}">${esc(compareOptionLabel(cand))}</option>`
+      )).join("");
+      return `<optgroup label="${esc(label)}">${opts}</optgroup>`;
+    }).join("");
+    sel.innerHTML = html;
+    const values = new Set([...sel.options].map((opt) => opt.value));
+    if (selectedId && values.has(selectedId)) sel.value = selectedId;
+    else sel.value = allowEmpty ? "" : (sel.options[0] ? sel.options[0].value : "");
+  }
+
+  function renderCompareSelects() {
+    renderCompareSelect($("cmp-select-a"), state.cmp.runA, false);
+    renderCompareSelect($("cmp-select-b"), state.cmp.runB, true);
+  }
+
+  function firstNum() {
+    for (let i = 0; i < arguments.length; i += 1) {
+      const value = arguments[i];
+      if (typeof value === "number" && Number.isFinite(value)) return value;
+      if (typeof value === "string" && value.trim() && Number.isFinite(Number(value))) return Number(value);
+    }
+    return null;
+  }
+
+  function verdictOf(detail) {
+    if (!detail) return null;
+    const meta = detail.meta || {};
+    const v2 = detail.v2_metrics || {};
+    if (v2.strict_success === true) return "pass";
+    if (v2.strict_success === false) return "fail";
+    if (meta.state === "success") return "pass";
+    if (meta.state === "failed") return "fail";
+    return meta.state || null;
+  }
+
+  function verdictText(verdict) {
+    if (verdict === "pass") return tr("state.strict", "STRICT PASS");
+    if (verdict === "fail") return tr("state.failed", "FAILED");
+    if (!verdict) return "—";
+    return stateLabel(verdict);
+  }
+
+  function verdictCls(verdict) {
+    if (verdict === "pass") return "ok-txt";
+    if (verdict === "fail") return "bad-txt";
+    return "";
+  }
+
+  function compareBundle(detail) {
+    if (!detail) return null;
+    const meta = detail.meta || {};
+    const v2 = detail.v2_metrics || {};
+    const scoreDoc = (detail.result && detail.result.structure_score) || {};
+    const score = meta.score || {};
+    const tokens = meta.tokens || {};
+    const stud = v2.terminal_studs ? v2.terminal_studs.recall : null;
+    const iou = v2.visual_deception ? v2.visual_deception.geometry_iou : null;
+    const cost = v2.actor_telemetry ? v2.actor_telemetry.total_cost_usd : null;
+    return {
+      meta,
+      verdict: verdictOf(detail),
+      posesOk: firstNum(score.poses_ok, scoreDoc.poses_ok),
+      posesTotal: firstNum(score.poses_total, scoreDoc.poses_total),
+      edges: firstNum(score.actual_connections, scoreDoc.actual_connections),
+      edgesReq: firstNum(score.required_connections, scoreDoc.required_connections),
+      stud: firstNum(stud, meta.stud_recall),
+      iou: firstNum(iou, meta.geometry_iou),
+      turns: Array.isArray(detail.turns) && detail.turns.length ? detail.turns.length : firstNum(meta.turns),
+      sim: firstNum(meta.sim_time_s),
+      outTok: firstNum(tokens.output),
+      reasonTok: firstNum(tokens.reasoning),
+      cost: firstNum(cost, meta.cost_usd),
+    };
+  }
+
+  function pairText(left, right) {
+    if (left == null && right == null) return "—";
+    return `${left == null ? "—" : left}/${right == null ? "—" : right}`;
+  }
+
+  function ratioCls(ok, total) {
+    if (ok == null || total == null) return "";
+    return ok >= total ? "ok-txt" : "bad-txt";
+  }
+
+  function fmtSim(value) {
+    if (value == null) return "—";
+    if (value < 60) return `${Number(value).toFixed(value < 10 ? 1 : 0)}s`;
+    return fmtDur(value);
+  }
+
+  function fmtCost(value) {
+    if (value == null) return "—";
+    return `$${Number(value).toFixed(3)}`;
+  }
+
+  function signedDelta(value) {
+    const rounded = Math.round(value);
+    return rounded > 0 ? `+${rounded}` : String(rounded);
+  }
+
+  function metricCell(labelKey, fallback, aText, bText, aCls, bCls) {
+    return `<div class="cmp-metric"><span>${esc(tr(labelKey, fallback))}</span><div class="cmp-ab"><b class="a ${aCls || ""}">${esc(aText)}</b><b class="b ${bCls || ""}">${esc(bText)}</b></div></div>`;
+  }
+
+  function renderCompareDelta() {
+    const host = $("cmp-delta");
+    if (!host) return;
+    const bundleA = compareBundle(state.cmp.dataA);
+    const bundleB = compareBundle(state.cmp.dataB);
+    const legend = `<span class="cmp-legend"><i class="a"></i>${esc(tr("compare.runA", "Run A"))}</span><span class="cmp-legend"><i class="b"></i>${esc(tr("compare.runB", "Run B"))}</span>`;
+    if (!bundleA && !bundleB) {
+      const waiting = state.cmp.runA || state.cmp.runB
+        ? tr("compare.loading", "Loading episode…")
+        : tr("compare.pickRun", "Select a run…");
+      host.innerHTML = `<div class="cmp-legend-row">${legend}</div><p class="cmp-empty">${esc(waiting)}</p>`;
+      return;
+    }
+    const chips = [legend];
+    const hint = esc(tr("compare.deltaHint", "Run B minus Run A"));
+    if (bundleA && bundleB) {
+      const passFail = (bundleA.verdict === "pass" && bundleB.verdict === "fail")
+        || (bundleA.verdict === "fail" && bundleB.verdict === "pass");
+      if (passFail) chips.push(`<span class="cmp-chip is-mixed">${esc(tr("compare.passVsFail", "Pass vs Fail"))}</span>`);
+      if (bundleA.edges != null && bundleB.edges != null && bundleA.edges !== bundleB.edges) {
+        const delta = bundleB.edges - bundleA.edges;
+        chips.push(`<span class="cmp-chip ${delta > 0 ? "is-good" : "is-bad"}" title="${hint}">${esc(tr("compare.edgeDelta", "{sign} Edges", { sign: signedDelta(delta) }))}</span>`);
+      }
+      if (bundleA.turns != null && bundleB.turns != null && bundleA.turns !== bundleB.turns) {
+        const delta = bundleB.turns - bundleA.turns;
+        chips.push(`<span class="cmp-chip is-info" title="${hint}">${esc(tr("compare.turnDelta", "Turn Δ {sign}", { sign: signedDelta(delta) }))}</span>`);
+      }
+    }
+    const cell = (key, fallback, pick, cls) => metricCell(
+      key,
+      fallback,
+      bundleA ? pick(bundleA) : "—",
+      bundleB ? pick(bundleB) : "—",
+      bundleA ? cls(bundleA) : "",
+      bundleB ? cls(bundleB) : "",
+    );
+    const metrics = [
+      cell("compare.verdict", "Final Verdict", (row) => verdictText(row.verdict), (row) => verdictCls(row.verdict)),
+      cell("compare.pose", "Pose OK", (row) => pairText(row.posesOk, row.posesTotal), (row) => ratioCls(row.posesOk, row.posesTotal)),
+      cell("compare.edges", "Edges", (row) => pairText(row.edges, row.edgesReq), (row) => ratioCls(row.edges, row.edgesReq)),
+      cell("compare.iou", "Geometry IoU", (row) => fmtPct(row.iou), () => ""),
+      cell("compare.stud", "Stud Recall", (row) => fmtPct(row.stud), () => ""),
+      cell("compare.turns", "Total Turns", (row) => (row.turns == null ? "—" : String(row.turns)), () => ""),
+      cell("compare.sim", "Sim Time", (row) => fmtSim(row.sim), () => ""),
+      cell("compare.outTok", "Output Tokens", (row) => (row.outTok == null ? "—" : fmtNum(row.outTok)), () => ""),
+      cell("compare.reasonTok", "Reasoning Tokens", (row) => (row.reasonTok == null ? "—" : fmtNum(row.reasonTok)), () => ""),
+      cell("compare.cost", "Cost", (row) => fmtCost(row.cost), () => ""),
+    ].join("");
+    host.innerHTML = `<div class="cmp-chips">${chips.join("")}</div><div class="cmp-metrics">${metrics}</div>`;
+  }
+
+  function sideMeta(side) {
+    const data = side === "b" ? state.cmp.dataB : state.cmp.dataA;
+    if (data && data.meta) return data.meta;
+    const id = side === "b" ? state.cmp.runB : state.cmp.runA;
+    return collectCompareCandidates().find((cand) => cand.id === id) || seedCandidate(id);
+  }
+
+  function currentTurn(side) {
+    const data = side === "b" ? state.cmp.dataB : state.cmp.dataA;
+    const turns = data && data.turns;
+    if (!turns || !turns.length) return null;
+    const idx = side === "b" ? state.cmp.indexB : state.cmp.indexA;
+    return turns[Math.max(0, Math.min(idx, turns.length - 1))] || null;
+  }
+
+  function toolCallSig(turn) {
+    const decision = (turn && turn.decision) || {};
+    const steps = Array.isArray(decision.tool_steps)
+      ? decision.tool_steps.map((step) => String((step && (step.tool || step.name)) || "")).filter(Boolean)
+      : [];
+    if (steps.length) return steps.join("|");
+    const badges = Array.isArray(decision.tool_badges) ? decision.tool_badges.map((badge) => String(badge)) : [];
+    if (badges.length) return badges.join("|");
+    const probes = Array.isArray(decision.probes) ? decision.probes.map((probe) => String((probe && probe.tool) || "")) : [];
+    const motion = Array.isArray(decision.motion_steps)
+      ? decision.motion_steps.map((step) => String((step && (step.op || step.summary)) || ""))
+      : [];
+    return probes.concat(motion).join("|");
+  }
+
+  function turnDiverges(left, right) {
+    if (!left || !right) return Boolean(left) !== Boolean(right);
+    if (decisionPhase(left) !== decisionPhase(right)) return true;
+    const outL = left.decision ? left.decision.outcome_ok : undefined;
+    const outR = right.decision ? right.decision.outcome_ok : undefined;
+    if (outL !== outR) return true;
+    return toolCallSig(left) !== toolCallSig(right);
+  }
+
+  function currentPairDiverges() {
+    const left = currentTurn("a");
+    const right = currentTurn("b");
+    if (!left || !right) return false;
+    if (turnDiverges(left, right)) return true;
+    const haltL = Boolean(left.decision && left.decision.halted_early);
+    const haltR = Boolean(right.decision && right.decision.halted_early);
+    return haltL !== haltR;
+  }
+
+  function renderCompareChrome() {
+    const meta = sideMeta("a") || {};
+    const other = sideMeta("b") || {};
+    const caseId = meta.case || meta.caseId || state.cmp.caseId || "—";
+    const title = meta.title && meta.title !== caseId ? meta.title : "";
+    if ($("cmp-title")) {
+      $("cmp-title").textContent = title
+        ? tr("compare.group", "{case} · {title}", { case: caseId, title })
+        : String(caseId);
+    }
+    if ($("cmp-sub")) {
+      const left = [meta.model, meta.mode].filter(Boolean).join(" · ") || tr("compare.runA", "Run A");
+      const right = [other.model, other.mode].filter(Boolean).join(" · ") || tr("compare.pickRun", "Select a run…");
+      $("cmp-sub").textContent = tr("compare.sub", "{a} vs {b}", { a: left, b: right });
+    }
+    const badge = $("cmp-diverged");
+    if (badge) badge.hidden = !currentPairDiverges();
+  }
+
+  function outcomeBadge(decision) {
+    if (!decision) return "";
+    if (decision.halted_early === true) return `<span class="rm-outcome is-halted">${esc(tr("replay.halted", "HALTED"))}</span>`;
+    if (decision.outcome_ok === false) return `<span class="rm-outcome is-error">${esc(tr("replay.error", "ERROR"))}</span>`;
+    if (decision.outcome_ok === true) return `<span class="rm-outcome is-ok">${esc(tr("replay.ok", "OK"))}</span>`;
+    return "";
+  }
+
+  function compareStepRows(items, otherItems) {
+    return items.map((item, index) => {
+      const other = otherItems[index];
+      const failed = item.ok === false || item.failed === true || item.valid === false;
+      const otherFailed = other ? (other.ok === false || other.failed === true || other.valid === false) : null;
+      const summary = item.summary || item.op || item.tool || tr("rm.stepWord", "step");
+      const otherSummary = other ? (other.summary || other.op || other.tool || "") : "";
+      const differ = !other || otherFailed !== failed || String(otherSummary) !== String(summary);
+      const knownOk = item.ok === true || item.valid === true;
+      const cls = failed ? "is-fail" : (knownOk ? "is-ok" : "is-pending");
+      const mark = failed ? "✕" : (knownOk ? "✓" : "•");
+      const notes = [];
+      if (item.ok == null && item.source === "script") notes.push(tr("rm.fromScript", "from script"));
+      if (item.gripper_contact_state) notes.push(item.gripper_contact_state);
+      if (item.contact_stopped) notes.push(tr("rm.contactStop", "contact stop"));
+      if (typeof item.external_force_n === "number") notes.push(`${Number(item.external_force_n).toFixed(1)} N`);
+      if (item.error) notes.push(item.error);
+      const shown = Number.isFinite(Number(item.index)) ? Number(item.index) + 1 : index + 1;
+      return `<li class="rm-motion-step ${cls}${differ ? " cmp-step-diff" : ""}">
+        <span class="rm-step-idx">${shown}</span>
+        <span class="rm-step-mark" aria-hidden="true">${mark}</span>
+        <span class="rm-step-body">
+          <span class="rm-step-summary">${esc(summary)}</span>
+          ${notes.length ? `<span class="rm-step-note">${esc(notes.join(" · "))}</span>` : ""}
+        </span>
+      </li>`;
+    }).join("");
+  }
+
+  function compareStepsHtml(turn, otherTurn) {
+    const decision = (turn && turn.decision) || {};
+    const other = (otherTurn && otherTurn.decision) || {};
+    const steps = Array.isArray(decision.motion_steps) ? decision.motion_steps : [];
+    const probes = Array.isArray(decision.probes) ? decision.probes : [];
+    const badges = Array.isArray(decision.tool_badges) ? decision.tool_badges : [];
+    const otherSteps = Array.isArray(other.motion_steps) ? other.motion_steps : [];
+    const otherProbes = Array.isArray(other.probes) ? other.probes : [];
+    if (!steps.length && !probes.length && !badges.length) {
+      return `<p class="cmp-empty">${esc(tr("compare.noSteps", "No probes or motion on this turn."))}</p>`;
+    }
+    const badgeHtml = badges.map((badge) => `<span class="rm-tool-badge">${esc(badge)}</span>`).join("");
+    return `
+      ${badgeHtml ? `<div class="rm-badge-row">${badgeHtml}</div>` : ""}
+      ${steps.length ? `<div class="sub-label">${esc(tr("compare.motion", "Motion Steps"))}</div><ol class="rm-motion-list">${compareStepRows(steps, otherSteps)}</ol>` : ""}
+      ${probes.length ? `<div class="sub-label">${esc(tr("compare.probes", "Probes"))}</div><ul class="rm-probe-list">${compareStepRows(probes, otherProbes)}</ul>` : ""}
+    `;
+  }
+
+  function compareOverlays(turn) {
+    if (!state.cmp.overlays || !turn || !turn.decision) return [];
+    return Array.isArray(turn.decision.overlays) ? turn.decision.overlays : [];
+  }
+
+  function paintCompareCams(prefix, turn) {
+    const head = $(prefix + "-head");
+    const wrist = $(prefix + "-wrist");
+    const headEmpty = $(prefix + "-head-empty");
+    const wristEmpty = $(prefix + "-wrist-empty");
+    const headSrc = (turn && turn.head_url) || "";
+    const wristSrc = (turn && (turn.closeup_url || turn.wrist_url)) || "";
+    if (head) {
+      head.hidden = !headSrc;
+      if (headSrc) {
+        if (head.getAttribute("src") !== headSrc) head.src = headSrc;
+      } else head.removeAttribute("src");
+    }
+    if (wrist) {
+      wrist.hidden = !wristSrc;
+      if (wristSrc) {
+        if (wrist.getAttribute("src") !== wristSrc) wrist.src = wristSrc;
+      } else wrist.removeAttribute("src");
+    }
+    if (headEmpty) headEmpty.hidden = !!headSrc;
+    if (wristEmpty) wristEmpty.hidden = !!wristSrc;
+    const overlays = compareOverlays(turn);
+    fitCamOverlay(prefix + "-head", prefix + "-head-overlay");
+    fitCamOverlay(prefix + "-wrist", prefix + "-wrist-overlay");
+    drawCamOverlay(prefix + "-head-overlay", "head", headSrc ? overlays : []);
+    const wristDraw = Boolean(wristSrc) && !(turn && turn.closeup_url);
+    drawCamOverlay(prefix + "-wrist-overlay", "wrist", wristDraw ? overlays : []);
+  }
+
+  function renderCompareSide(side, diverged) {
+    const prefix = side === "b" ? "cmp-b" : "cmp-a";
+    const col = $(side === "b" ? "cmp-col-b" : "cmp-col-a");
+    const id = side === "b" ? state.cmp.runB : state.cmp.runA;
+    const data = side === "b" ? state.cmp.dataB : state.cmp.dataA;
+    const err = side === "b" ? state.cmp.errB : state.cmp.errA;
+    const badges = $(prefix + "-badges");
+    const turnLine = $(prefix + "-turn");
+    const decisionHost = $(prefix + "-decision");
+    if (col) col.classList.toggle("is-diverged", Boolean(diverged && data));
+    const meta = (data && data.meta) || sideMeta(side) || {};
+    if (badges) {
+      const stateName = meta.state || "";
+      badges.innerHTML = `
+        ${stateName ? `<span class="badge badge-${esc(stateName)}">${esc(stateLabel(stateName))}</span>` : ""}
+        ${meta.mode ? `<span class="badge badge-dev">${esc(meta.mode)}</span>` : ""}
+        <span class="badge badge-emerald">${esc(meta.model || shortRunId(id || ""))}</span>
+      `;
+    }
+    const showEmpty = (message) => {
+      if (turnLine) turnLine.innerHTML = "";
+      if (decisionHost) decisionHost.innerHTML = `<p class="cmp-empty">${message}</p>`;
+      paintCompareCams(prefix, null);
+    };
+    if (!id) {
+      showEmpty(esc(tr("compare.pickRun", "Select a run…")));
+      return;
+    }
+    if (err) {
+      showEmpty(`<span class="bad-txt">${esc(tr("compare.loadFail", "Failed to load: {msg}", { msg: err }))}</span>`);
+      return;
+    }
+    if (!data) {
+      showEmpty(esc(tr("compare.loading", "Loading episode…")));
+      return;
+    }
+    const turns = data.turns || [];
+    const idx = side === "b" ? state.cmp.indexB : state.cmp.indexA;
+    const turn = turns[idx] || null;
+    const other = currentTurn(side === "b" ? "a" : "b");
+    if (turnLine) {
+      if (!turn) {
+        turnLine.innerHTML = `<span class="cmp-empty">${esc(tr("compare.noDecision", "No decision text for this turn."))}</span>`;
+      } else {
+        const phase = decisionPhase(turn);
+        const phaseLabel = tr("replay.phase." + phase, String(phase || "TURN").toUpperCase());
+        const divBadge = diverged ? `<span class="cmp-chip is-info">${esc(tr("compare.diverged", "DIVERGED"))}</span>` : "";
+        turnLine.innerHTML = `
+          <span class="cmp-turn-no">${esc(tr("compare.turnNo", "Turn {n}", { n: turn.turn != null ? turn.turn : idx }))}</span>
+          <span class="rm-phase rm-phase-${esc(phase)}">${esc(phaseLabel)}</span>
+          ${outcomeBadge(turn.decision)}
+          ${divBadge}
+        `;
+      }
+    }
+    if (decisionHost) {
+      const info = (turn && turn.decision) || {};
+      const intent = (info.intent && String(info.intent)) || tr("compare.noDecision", "No decision text for this turn.");
+      const progress = info.progress
+        ? `<span class="rm-meta-chip">${esc(tr("compare.progress", "Progress"))}: ${esc(info.progress)}</span>`
+        : "";
+      const error = info.error_summary ? `<p class="rm-error-summary">${esc(info.error_summary)}</p>` : "";
+      decisionHost.innerHTML = `
+        ${progress ? `<div class="cmp-decision-head">${progress}</div>` : ""}
+        <div class="rm-intent">
+          <div class="sub-label">${esc(tr("compare.intent", "Agent Decision Intent"))}</div>
+          <p>${esc(intent)}</p>
+        </div>
+        ${error}
+        <div class="cmp-steps">${compareStepsHtml(turn, other)}</div>
+      `;
+    }
+    paintCompareCams(prefix, turn);
+  }
+
+  function clampCompareIndices() {
+    const clamp = (idx, turns) => {
+      if (!turns || !turns.length) return 0;
+      return Math.max(0, Math.min(idx, turns.length - 1));
+    };
+    state.cmp.indexA = clamp(state.cmp.indexA, state.cmp.dataA && state.cmp.dataA.turns);
+    state.cmp.indexB = clamp(state.cmp.indexB, state.cmp.dataB && state.cmp.dataB.turns);
+  }
+
+  function renderCompareSteppers() {
+    const rows = [
+      ["a", state.cmp.indexA, state.cmp.dataA, "cmp-slider-a", "cmp-prev-a", "cmp-next-a", "cmp-label-a"],
+      ["b", state.cmp.indexB, state.cmp.dataB, "cmp-slider-b", "cmp-prev-b", "cmp-next-b", "cmp-label-b"],
+    ];
+    rows.forEach((row) => {
+      const idx = row[1];
+      const data = row[2];
+      const turns = (data && data.turns) || [];
+      const max = Math.max(0, turns.length - 1);
+      const shown = turns.length ? Math.max(0, Math.min(idx, max)) : 0;
+      const slider = $(row[3]);
+      const prev = $(row[4]);
+      const next = $(row[5]);
+      const label = $(row[6]);
+      if (slider) {
+        slider.max = String(max);
+        slider.value = String(shown);
+        slider.disabled = !turns.length;
+      }
+      if (prev) prev.disabled = !turns.length || shown <= 0;
+      if (next) next.disabled = !turns.length || shown >= max;
+      if (label) label.textContent = tr("compare.turnLabel", "{n} / {max}", { n: shown, max: turns.length ? max : 0 });
+    });
+  }
+
+  function renderCompareFrame() {
+    if (!$("compare-modal") || $("compare-modal").hidden) return;
+    clampCompareIndices();
+    const diverged = currentPairDiverges();
+    const flag = $("cmp-diverged");
+    if (flag) flag.hidden = !diverged;
+    renderCompareSide("a", diverged);
+    renderCompareSide("b", diverged);
+    renderCompareSteppers();
+  }
+
+  function renderCompareAll() {
+    if (!$("compare-modal") || $("compare-modal").hidden) return;
+    renderCompareChrome();
+    renderCompareSelects();
+    renderCompareDelta();
+    renderCompareFrame();
+  }
+
+  function refreshCompareModal() {
+    renderCompareAll();
+  }
+
+  function setCompareIndex(side, idx) {
+    const apply = (which, value) => {
+      const data = which === "b" ? state.cmp.dataB : state.cmp.dataA;
+      const turns = (data && data.turns) || [];
+      const max = Math.max(0, turns.length - 1);
+      const next = turns.length ? Math.max(0, Math.min(value, max)) : 0;
+      if (which === "b") state.cmp.indexB = next;
+      else state.cmp.indexA = next;
+    };
+    apply(side, idx);
+    if (state.cmp.sync) apply(side === "b" ? "a" : "b", idx);
+    state.cmp.focus = side;
+    renderCompareFrame();
+  }
+
+  function stepCompare(side, dir) {
+    const idx = side === "b" ? state.cmp.indexB : state.cmp.indexA;
+    setCompareIndex(side, idx + dir);
+  }
+
+  function jumpCompareDivergence() {
+    if (!state.cmp.dataA || !state.cmp.dataB) {
+      toast(tr("compare.needBoth", "Load two runs to find a divergence."));
+      return;
+    }
+    const turnsA = state.cmp.dataA.turns || [];
+    const turnsB = state.cmp.dataB.turns || [];
+    const count = Math.max(turnsA.length, turnsB.length);
+    let found = -1;
+    for (let i = 0; i < count; i += 1) {
+      if (turnDiverges(turnsA[i], turnsB[i])) {
+        found = i;
+        break;
+      }
+    }
+    if (found < 0) {
+      toast(tr("compare.noDiv", "No divergence in phase, outcome, or tool calls."));
+      return;
+    }
+    const wasSync = state.cmp.sync;
+    state.cmp.sync = true;
+    setCompareIndex("a", found);
+    state.cmp.sync = wasSync;
+    const box = $("cmp-sync");
+    if (box) box.checked = wasSync;
+  }
+
+  function closeCompareModal() {
+    const modal = $("compare-modal");
+    if (modal) modal.hidden = true;
+    state.cmp.open = false;
+  }
+
+  async function loadCompareSide(side) {
+    const id = side === "b" ? state.cmp.runB : state.cmp.runA;
+    const genKey = side === "b" ? "genB" : "genA";
+    state.cmp[genKey] += 1;
+    const gen = state.cmp[genKey];
+    const setData = (data) => { if (side === "b") state.cmp.dataB = data; else state.cmp.dataA = data; };
+    const setErr = (err) => { if (side === "b") state.cmp.errB = err; else state.cmp.errA = err; };
+    setErr("");
+    if (!id) {
+      setData(null);
+      renderCompareAll();
+      return;
+    }
+    let cached = state.cmp.cache[id] || null;
+    if (!cached && state.openRunId === id && state.openRunData) cached = state.openRunData;
+    if (cached) {
+      state.cmp.cache[id] = cached;
+      setData(cached);
+      if (side === "a" && cached.meta && cached.meta.case) state.cmp.caseId = cached.meta.case;
+      clampCompareIndices();
+      renderCompareAll();
+      if (side === "a") maybeFillComparePeer();
+      return;
+    }
+    setData(null);
+    renderCompareAll();
+    try {
+      const data = await api(`/api/live/run?id=${encodeURIComponent(id)}`);
+      if (state.cmp[genKey] !== gen) return;
+      state.cmp.cache[id] = data;
+      setData(data);
+      setErr("");
+      if (side === "a" && data && data.meta && data.meta.case) state.cmp.caseId = data.meta.case;
+      clampCompareIndices();
+      renderCompareAll();
+      if (side === "a") maybeFillComparePeer();
+    } catch (err) {
+      if (state.cmp[genKey] !== gen) return;
+      setData(null);
+      setErr(err.message || String(err));
+      renderCompareAll();
+    }
+  }
+
+  function maybeFillComparePeer() {
+    if (!state.cmp.open || state.cmp.userPickedB || !state.cmp.runA) return;
+    const peer = pickComparePeer(state.cmp.runA, state.cmp.caseId);
+    if (!peer || peer.id === state.cmp.runB) return;
+    if (state.cmp.runB) {
+      const anchor = seedCandidate(state.cmp.runA);
+      const current = seedCandidate(state.cmp.runB);
+      if (current && anchor && scorePeer(anchor, current) >= scorePeer(anchor, peer)) return;
+    }
+    state.cmp.runB = peer.id;
+    state.cmp.indexB = state.cmp.sync ? state.cmp.indexA : 0;
+    loadCompareSide("b");
+  }
+
+  function onCompareCatalogUpdated() {
+    if (state.runs.length) renderArchive();
+    if (state.openCase && $("case-modal") && !$("case-modal").hidden) renderCaseRuns(state.openCase);
+    if (!state.cmp.open) return;
+    maybeFillComparePeer();
+    renderCompareSelects();
+    renderCompareChrome();
+  }
+
+  async function ensureCompareCatalog() {
+    if (state.attrBundle && state.attrBundle.val48 && state.attrBundle.val48.cases) {
+      state.cmpVal48 = state.attrBundle.val48;
+      state.cmpVal48Full = true;
+      onCompareCatalogUpdated();
+      return;
+    }
+    if (!IS_STATIC && state.attrSource === "val48" && state.attrModel === "ALL" && state.attribution && Array.isArray(state.attribution.cases)) {
+      state.cmpVal48 = state.attribution;
+      state.cmpVal48Full = true;
+      onCompareCatalogUpdated();
+      return;
+    }
+    if (state.cmpVal48Full || state.cmpVal48Pending) {
+      onCompareCatalogUpdated();
+      return;
+    }
+    state.cmpVal48Pending = true;
+    try {
+      if (IS_STATIC) {
+        if (!state.attrBundle) state.attrBundle = await api("/api/attribution");
+        state.cmpVal48 = (state.attrBundle && state.attrBundle.val48) || { cases: [] };
+      } else {
+        state.cmpVal48 = await api("/api/attribution?source=val48&model=ALL");
+      }
+    } catch (err) {
+      state.cmpVal48 = state.cmpVal48 || { cases: [] };
+    } finally {
+      state.cmpVal48Pending = false;
+      state.cmpVal48Full = true;
+    }
+    onCompareCatalogUpdated();
+  }
+
+  async function openCompareModal(opts) {
+    const modal = $("compare-modal");
+    if (!modal) return;
+    const options = opts || {};
+    state.cmp.open = true;
+    state.cmp.sync = true;
+    state.cmp.showAll = false;
+    state.cmp.userPickedB = false;
+    state.cmp.focus = "a";
+    state.cmp.indexA = 0;
+    state.cmp.indexB = 0;
+    state.cmp.errA = "";
+    state.cmp.errB = "";
+    if ($("cmp-sync")) $("cmp-sync").checked = true;
+    if ($("cmp-show-all")) $("cmp-show-all").checked = false;
+    if ($("cmp-overlays")) $("cmp-overlays").checked = state.cmp.overlays !== false;
+    const runId = options.runId || null;
+    let caseId = options.caseId || "";
+    if (!caseId && runId) {
+      const known = collectCompareCandidates().find((cand) => cand.id === runId);
+      caseId = (known && known.caseId)
+        || (state.openRunData && state.openRunData.meta && state.openRunId === runId ? state.openRunData.meta.case : "")
+        || "";
+    }
+    state.cmp.caseId = caseId || "";
+    if (runId) {
+      state.cmp.runA = runId;
+      const peer = pickComparePeer(runId, state.cmp.caseId);
+      state.cmp.runB = peer ? peer.id : null;
+    } else if (caseId) {
+      const pair = pickComparePair(caseId);
+      state.cmp.runA = pair.a ? pair.a.id : null;
+      state.cmp.runB = pair.b ? pair.b.id : null;
+    } else {
+      state.cmp.runA = null;
+      state.cmp.runB = null;
+    }
+    modal.hidden = false;
+    renderCompareAll();
+    await Promise.all([loadCompareSide("a"), loadCompareSide("b")]);
+    ensureCompareCatalog();
+  }
+
+  function swapCompareSides() {
+    const cmp = state.cmp;
+    cmp.genA += 1;
+    cmp.genB += 1;
+    const runA = cmp.runA;
+    cmp.runA = cmp.runB;
+    cmp.runB = runA;
+    const dataA = cmp.dataA;
+    cmp.dataA = cmp.dataB;
+    cmp.dataB = dataA;
+    const errA = cmp.errA;
+    cmp.errA = cmp.errB;
+    cmp.errB = errA;
+    const indexA = cmp.indexA;
+    cmp.indexA = cmp.indexB;
+    cmp.indexB = indexA;
+    const meta = cmp.dataA && cmp.dataA.meta;
+    if (meta && meta.case) cmp.caseId = meta.case;
+    else {
+      const cand = collectCompareCandidates().find((item) => item.id === cmp.runA);
+      if (cand && cand.caseId) cmp.caseId = cand.caseId;
+    }
+    renderCompareAll();
+    if (cmp.runA && !cmp.dataA && !cmp.errA) loadCompareSide("a");
+    if (cmp.runB && !cmp.dataB && !cmp.errB) loadCompareSide("b");
+  }
+
+  function renderCaseRuns(d) {
+    const host = $("cm-runs");
+    if (!host || !d) return;
+    if (!d.runs || !d.runs.length) {
+      host.innerHTML = `<span style="font-size:12px;color:var(--dim)">${esc(tr("cm.noRuns", "No real model evaluation runs recorded for this task yet."))}</span>`;
+      return;
+    }
+    const sortedRuns = d.runs.slice().sort((a, b) => {
+      const ra = a.mode === "rua-efe" ? 3 : a.mode === "rua-pure" ? 2 : 1;
+      const rb = b.mode === "rua-efe" ? 3 : b.mode === "rua-pure" ? 2 : 1;
+      if (rb !== ra) return rb - ra;
+      const sa = a.state === "success" ? 2 : a.state === "failed" ? 1 : 0;
+      const sb = b.state === "success" ? 2 : b.state === "failed" ? 1 : 0;
+      return sb - sa;
+    });
+    const cmpCounts = compareCountMap();
+    const canCompare = Math.max(sortedRuns.length, cmpCounts.get(d.case) || 0) >= 2;
+    host.innerHTML = sortedRuns.map((r) => {
+      const studPct = r.stud_recall != null ? `${(r.stud_recall * 100).toFixed(0)}%` : "—";
+      const giouPct = r.geometry_iou != null ? `${(r.geometry_iou * 100).toFixed(0)}%` : "—";
+      const costStr = r.cost_usd != null ? `$${Number(r.cost_usd).toFixed(3)}` : "—";
+      const modeBadge = `<span class="badge ${r.mode === "rua-efe" ? "badge-emerald" : r.mode === "rua-pure" ? "badge-A" : "badge-dev"}">${esc(r.mode)}</span>`;
+      const roleBadge = r.paired_role ? `<span class="badge badge-dev">${esc(r.paired_role)}</span>` : "";
+      const vdrPill = r.vdr_declared_done ? `<span class="eval-mini-pill warn">VDR</span>` : "";
+      const brkPill = r.protected_edge_breaks != null && r.protected_edge_breaks > 0 ? `<span class="eval-mini-pill fail">${r.protected_edge_breaks} ${esc(tr("cm.brk", "brk"))}</span>` : "";
+      const compareBtn = canCompare
+        ? `<button type="button" class="btn btn-xs btn-ghost" data-compare-run="${esc(r.id)}" data-case="${esc(d.case)}">${esc(tr("compare.open", "Compare"))}</button>`
+        : "";
+      return `
+          <div class="cm-run-card">
+            ${r.head_url ? `<img class="cm-run-thumb" src="${esc(r.head_url)}" alt="${esc(r.label)}" loading="lazy">` : ""}
+            <div class="cm-run-info">
+              <div class="cm-run-top">
+                <span class="badge badge-${r.state}">${stateLabel(r.state)}</span>
+                ${modeBadge}${roleBadge}${vdrPill}${brkPill}
+              </div>
+              <div class="cm-run-model"><strong>${esc(r.model)}</strong> · <span class="mono">${r.turns}t · ${r.sim_time_s}s · ${costStr}</span></div>
+              <div class="cm-run-metrics mono">
+                <span>${esc(tr("cm.stud", "Stud"))} <strong>${studPct}</strong></span>
+                <span>${esc(tr("cm.iou", "IoU"))} <strong>${giouPct}</strong></span>
+                <span style="color:var(--dim)">${esc(r.stop_reason || "")}</span>
+              </div>
+            </div>
+            <div class="cm-run-actions">
+              <button type="button" class="btn btn-xs btn-glow" data-open-run="${esc(r.id)}">${esc(tr("cm.replay", "Replay"))}</button>
+              ${compareBtn}
+            </div>
+          </div>`;
+    }).join("");
+    host.querySelectorAll("[data-open-run]").forEach((btn) => {
+      btn.onclick = () => {
+        $("case-modal").hidden = true;
+        openRunModal(btn.dataset.openRun);
+      };
+    });
+    host.querySelectorAll("[data-compare-run]").forEach((btn) => {
+      btn.onclick = () => openCompareModal({ runId: btn.dataset.compareRun, caseId: btn.dataset.case || d.case });
+    });
+  }
+
+  function bindCompareEvents() {
+    if ($("rm-compare-btn")) {
+      $("rm-compare-btn").onclick = () => {
+        if (!state.openRunId) return;
+        const meta = state.openRunData && state.openRunData.meta;
+        openCompareModal({ runId: state.openRunId, caseId: meta && meta.case });
+      };
+    }
+    if ($("cmp-close")) $("cmp-close").onclick = () => closeCompareModal();
+    if ($("compare-modal")) {
+      $("compare-modal").onclick = (e) => { if (e.target === $("compare-modal")) closeCompareModal(); };
+    }
+    if ($("cmp-swap")) $("cmp-swap").onclick = () => swapCompareSides();
+    if ($("cmp-jump")) $("cmp-jump").onclick = () => jumpCompareDivergence();
+    if ($("cmp-sync")) {
+      $("cmp-sync").onchange = (e) => {
+        state.cmp.sync = e.target.checked;
+        if (state.cmp.sync) {
+          const side = state.cmp.focus === "b" ? "b" : "a";
+          setCompareIndex(side, side === "b" ? state.cmp.indexB : state.cmp.indexA);
+        }
+      };
+    }
+    if ($("cmp-show-all")) {
+      $("cmp-show-all").onchange = (e) => {
+        state.cmp.showAll = e.target.checked;
+        renderCompareSelects();
+      };
+    }
+    if ($("cmp-overlays")) {
+      $("cmp-overlays").onchange = (e) => {
+        state.cmp.overlays = e.target.checked;
+        renderCompareFrame();
+      };
+    }
+    if ($("cmp-select-a")) {
+      $("cmp-select-a").onchange = (e) => {
+        const id = e.target.value || null;
+        if (id === state.cmp.runA) return;
+        state.cmp.runA = id;
+        state.cmp.indexA = 0;
+        const cand = collectCompareCandidates().find((item) => item.id === id);
+        if (cand && cand.caseId) state.cmp.caseId = cand.caseId;
+        if (state.cmp.sync) state.cmp.indexB = 0;
+        state.cmp.focus = "a";
+        loadCompareSide("a");
+      };
+    }
+    if ($("cmp-select-b")) {
+      $("cmp-select-b").onchange = (e) => {
+        state.cmp.userPickedB = true;
+        state.cmp.runB = e.target.value || null;
+        state.cmp.indexB = 0;
+        if (state.cmp.sync) state.cmp.indexA = 0;
+        state.cmp.focus = "b";
+        loadCompareSide("b");
+      };
+    }
+    if ($("cmp-prev-a")) $("cmp-prev-a").onclick = () => stepCompare("a", -1);
+    if ($("cmp-next-a")) $("cmp-next-a").onclick = () => stepCompare("a", 1);
+    if ($("cmp-prev-b")) $("cmp-prev-b").onclick = () => stepCompare("b", -1);
+    if ($("cmp-next-b")) $("cmp-next-b").onclick = () => stepCompare("b", 1);
+    if ($("cmp-slider-a")) $("cmp-slider-a").oninput = (e) => setCompareIndex("a", Number(e.target.value));
+    if ($("cmp-slider-b")) $("cmp-slider-b").oninput = (e) => setCompareIndex("b", Number(e.target.value));
+    [
+      ["cmp-a-head", "cmp-a-head-overlay"],
+      ["cmp-a-wrist", "cmp-a-wrist-overlay"],
+      ["cmp-b-head", "cmp-b-head-overlay"],
+      ["cmp-b-wrist", "cmp-b-wrist-overlay"],
+    ].forEach((pair) => {
+      const img = $(pair[0]);
+      if (!img || img.dataset.cmpFit) return;
+      img.dataset.cmpFit = "1";
+      img.addEventListener("load", () => {
+        if (!$("compare-modal") || $("compare-modal").hidden) return;
+        fitCamOverlay(pair[0], pair[1]);
+        const side = pair[0].indexOf("cmp-b") === 0 ? "b" : "a";
+        const turn = currentTurn(side);
+        const overlays = compareOverlays(turn);
+        const camera = pair[0].endsWith("wrist") ? "wrist" : "head";
+        const allow = camera === "head"
+          ? Boolean(turn && turn.head_url)
+          : Boolean(turn && turn.wrist_url && !turn.closeup_url);
+        drawCamOverlay(pair[1], camera, allow ? overlays : []);
+      });
+    });
+  }
+
+  function refitCompareOverlays() {
+    if (!$("compare-modal") || $("compare-modal").hidden) return;
+    paintCompareCams("cmp-a", currentTurn("a"));
+    paintCompareCams("cmp-b", currentTurn("b"));
   }
 
   /* ==================== MODAL 2: EPISODE THEATER (WITH V2 METRICS & STAGES) ==================== */
@@ -2541,11 +3782,13 @@
     if ($("rm-play")) $("rm-play").textContent = tr("replay.play", "▶ Play");
   }
 
-  async function openRunModal(runId) {
+  async function openRunModal(runId, opts) {
     stopReplay();
     state.openRunId = runId;
+    const rawTurn = opts && opts.turnIdx != null ? Number(opts.turnIdx) : null;
+    state.rmJumpTurn = Number.isFinite(rawTurn) ? rawTurn : null;
     $("run-modal").hidden = false;
-    $("rm-follow").checked = true;
+    $("rm-follow").checked = state.rmJumpTurn == null;
     $("rm-pin-btn").textContent = state.pinnedRunIds.has(runId) ? tr("replay.unpin", "Unpin") : tr("replay.pinToWall", "Pin to Wall");
     $("rm-pin-btn").onclick = () => togglePin(runId);
     await loadRunModalData(runId, false);
@@ -2691,7 +3934,13 @@
 
       const maxIdx = Math.max(0, (d.turns?.length || 1) - 1);
       $("rm-slider").max = String(maxIdx);
-      state.rmIndex = $("rm-follow").checked || !isPoll ? maxIdx : Math.min(state.rmIndex, maxIdx);
+      if (!isPoll && state.rmJumpTurn != null && Number.isFinite(Number(state.rmJumpTurn))) {
+        state.rmIndex = Math.max(0, Math.min(Math.round(Number(state.rmJumpTurn)), maxIdx));
+        state.rmJumpTurn = null;
+        if ($("rm-follow")) $("rm-follow").checked = false;
+      } else {
+        state.rmIndex = $("rm-follow").checked || !isPoll ? maxIdx : Math.min(state.rmIndex, maxIdx);
+      }
       renderRunTurn();
     } catch (e) {
       $("rm-title").textContent = tr("rm.loadFail", "Failed to load episode: {msg}", { msg: e.message });
@@ -3300,6 +4549,34 @@
     if ($("run-model")) $("run-model").onchange = (e) => { state.runFilters.model = e.target.value; renderArchive(); };
     if ($("run-state")) $("run-state").onchange = (e) => { state.runFilters.state = e.target.value; renderArchive(); };
     if ($("run-cat")) $("run-cat").onchange = (e) => { state.runFilters.cat = e.target.value; renderArchive(); };
+    document.querySelectorAll("#attr-source .seg-btn").forEach((btn) => {
+      btn.onclick = () => {
+        state.attrSource = btn.dataset.source || "val48";
+        state.attrBucket = "ALL";
+        document.querySelectorAll("#attr-source .seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        loadAttribution(false);
+      };
+    });
+    if ($("attr-model")) {
+      $("attr-model").onchange = (e) => {
+        state.attrModel = e.target.value || "ALL";
+        state.attrBucket = "ALL";
+        if (IS_STATIC && state.attrBundle) {
+          const block = state.attrBundle[state.attrSource] || null;
+          state.attribution = block ? filterAttributionPayload(block, state.attrModel) : state.attribution;
+          renderAttribution();
+          return;
+        }
+        loadAttribution(false);
+      };
+    }
+    if ($("attr-refresh")) {
+      $("attr-refresh").onclick = () => {
+        state.attrLoaded[state.attrSource] = false;
+        if (IS_STATIC) state.attrBundle = null;
+        loadAttribution(true);
+      };
+    }
 
     // Modals & Command Palette
     if ($("btn-open-cmd")) $("btn-open-cmd").onclick = openCommandPalette;
@@ -3321,6 +4598,10 @@
         return;
       }
       if (e.key === "Escape") {
+        if ($("compare-modal") && !$("compare-modal").hidden) {
+          closeCompareModal();
+          return;
+        }
         if ($("cmd-modal")) $("cmd-modal").hidden = true;
         if ($("lightbox-modal")) $("lightbox-modal").hidden = true;
         if ($("case-modal")) $("case-modal").hidden = true;
@@ -3328,6 +4609,15 @@
         stopReplay();
         if ($("run-modal")) $("run-modal").hidden = true;
         state.openRunId = null;
+        return;
+      }
+      if ($("compare-modal") && !$("compare-modal").hidden) {
+        if (!["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) {
+          if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+            e.preventDefault();
+            stepCompare(state.cmp.focus || "a", e.key === "ArrowLeft" ? -1 : 1);
+          }
+        }
         return;
       }
       if ($("run-modal") && !$("run-modal").hidden && !["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) {
@@ -3396,11 +4686,13 @@
         refreshCamOverlayLayout(turns[state.rmIndex]);
       });
     }
+    bindCompareEvents();
     window.addEventListener("resize", () => {
       if ($("run-modal") && !$("run-modal").hidden) {
         const turns = state.openRunData?.turns || [];
         refreshCamOverlayLayout(turns[state.rmIndex]);
       }
+      refitCompareOverlays();
     });
   }
 
@@ -3531,8 +4823,10 @@
       renderLiveWall();
       renderArchive();
     }
+    if (state.attribution) renderAttribution();
     if ($("run-modal") && !$("run-modal").hidden && state.openRunId) refreshRunChrome();
     else if ($("rm-play")) $("rm-play").textContent = tr("replay.play", "▶ Play");
+    refreshCompareModal();
     if ($("cmd-modal") && !$("cmd-modal").hidden) renderCmdResults($("cmd-input")?.value || "");
   }
 
