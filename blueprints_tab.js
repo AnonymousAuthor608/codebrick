@@ -311,11 +311,11 @@
     const byP = s.by_pool || {};
     const byS = s.by_source || {};
     const cards = [
+      { key: "v3", label: "★ CASEBANK-V3", val: byP.casebank_v3 || 0, sub: "300 new HD tasks · 0 ST2B", accent: "amber", action: () => setQuickFilter({ pool: "casebank_v3", source: "ALL", goldOnly: false, oracleOnly: false, shortlistOnly: false }) },
+      { key: "crafted", label: "CRAFTED MICRO-SETS", val: byP.crafted_microset || 0, sub: "64 Hand-crafted · 32 SO-101", accent: "teal", action: () => setQuickFilter({ pool: "crafted_microset", source: "ALL", goldOnly: true, oracleOnly: false, shortlistOnly: false }) },
       { key: "oracle", label: "✓ ORACLE READY", val: s.oracle_ready_count || 0, sub: `${(s.oracle_ready_omr_hd_count || 0) + (s.oracle_ready_creative_count || 0)} Real LEGO & MOC`, accent: "green", action: () => setQuickFilter({ pool: "ALL", source: "ALL", goldOnly: false, oracleOnly: true, shortlistOnly: false }) },
       { key: "creative", label: "CREATIVE MOC & NEW", val: s.oracle_ready_creative_count || byP.ldraw_creative || 0, sub: `Oracle Ready (${byP.ldraw_creative || 0} total)`, accent: "teal", action: () => setQuickFilter({ pool: "ldraw_creative", source: "ALL", goldOnly: false, oracleOnly: true, shortlistOnly: false }) },
       { key: "omr_hd", label: "REAL LEGO OMR HD", val: s.oracle_ready_omr_hd_count || s.gold_omr_hd_count || 0, sub: `Oracle Ready (${byP.omr_hd || 0} total)`, accent: "teal", action: () => setQuickFilter({ pool: "omr_hd", source: "ALL", goldOnly: false, oracleOnly: true, shortlistOnly: false }) },
-      { key: "gold", label: "★ GOLD CURATED", val: s.gold_count || 0, sub: `${s.oracle_ready_gold_count || 0} Oracle Ready`, accent: "amber", action: () => setQuickFilter({ pool: "ALL", source: "ALL", goldOnly: true, oracleOnly: false, shortlistOnly: false }) },
-      { key: "crafted", label: "CRAFTED MICRO-SETS", val: byP.crafted_microset || 0, sub: "Hand-crafted iconic", accent: "teal", action: () => setQuickFilter({ pool: "crafted_microset", source: "ALL", goldOnly: true, oracleOnly: false, shortlistOnly: false }) },
       { key: "all", label: "ALL ARCHIVE", val: s.total || 0, sub: "7 unified pools", action: () => setQuickFilter({ pool: "ALL", source: "ALL", goldOnly: false, oracleOnly: false, shortlistOnly: false }) },
       { key: "star", label: "★ SHORTLISTED", val: state.shortlist.size, valId: "bp-stat-shortlist-val", sub: "Saved in browser", accent: "amber", action: () => setQuickFilter({ pool: "ALL", source: "ALL", goldOnly: false, oracleOnly: false, shortlistOnly: true }) },
     ];
@@ -367,7 +367,9 @@
     const q = f.search.trim().toLowerCase();
 
     let list = state.blueprints.filter((b) => {
-      if (f.pool !== "ALL" && b.pool !== f.pool) return false;
+      if (f.pool === "casebank_v3") {
+        if (!b.casebank_v3) return false;
+      } else if (f.pool !== "ALL" && b.pool !== f.pool) return false;
       if (f.source !== "ALL" && b.source !== f.source) return false;
       if (f.mode !== "ALL" && b.import_mode !== f.mode) return false;
       if (f.goldOnly && b.quality_tier !== "gold") return false;
