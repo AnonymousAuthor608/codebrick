@@ -83,6 +83,30 @@
       .replace(/'/g, "&#39;");
   }
 
+  function tr(key, fallback, vars) {
+    const api = window.CodebrickI18n;
+    if (!api || typeof api.t !== "function") {
+      const base = typeof fallback === "string" ? fallback : String(key);
+      if (!vars) return base;
+      return base.replace(/\{(\w+)\}/g, (match, name) => (vars[name] != null ? String(vars[name]) : match));
+    }
+    return api.t(key, fallback, vars);
+  }
+
+  function poolLabel(pool) {
+    return tr("bp.pool." + pool, POOL_LABELS[pool] || pool);
+  }
+
+  function sourceLabel(src, fallback) {
+    return tr("bp.src." + src, SOURCE_SHORT[src] || fallback || src);
+  }
+
+  function modeLabel(mode) {
+    const meta = MODE_META[mode];
+    const key = mode === "exact" ? "bp.mode.exactLabel" : "bp.mode." + mode;
+    return tr(key, meta ? meta.label : mode);
+  }
+
   function showToast(msg) {
     const el = $("toast");
     if (!el) return;
@@ -118,17 +142,17 @@
     const statEl = $("bp-stat-shortlist-val");
     if (statEl) statEl.textContent = String(n);
     const btnExp = $("bp-export-shortlist");
-    if (btnExp) btnExp.textContent = `Export ★ (${n})`;
+    if (btnExp) btnExp.textContent = tr("bp.export", "Export ★ ({n})", { n });
   }
 
   function toggleShortlist(bpId) {
     if (!bpId) return;
     if (state.shortlist.has(bpId)) {
       state.shortlist.delete(bpId);
-      showToast(`Removed from shortlist (${state.shortlist.size} saved)`);
+      showToast(tr("bp.toast.remove", "Removed from shortlist ({n} saved)", { n: state.shortlist.size }));
     } else {
       state.shortlist.add(bpId);
-      showToast(`★ Shortlisted (${state.shortlist.size} saved)`);
+      showToast(tr("bp.toast.add", "★ Shortlisted ({n} saved)", { n: state.shortlist.size }));
     }
     saveShortlist();
     document.querySelectorAll(`.bp-star-btn[data-bp-id="${CSS.escape(bpId)}"]`).forEach((btn) => {
@@ -142,7 +166,7 @@
       if (mb) {
         const on = state.shortlist.has(bpId);
         mb.classList.toggle("starred", on);
-        mb.textContent = on ? "★ Shortlisted" : "☆ Shortlist";
+        mb.textContent = on ? tr("bpm.shortlisted", "★ Shortlisted") : tr("bpm.shortlist", "☆ Shortlist");
       }
     }
     if (state.filters.shortlistOnly) applyFilters(false);
@@ -151,7 +175,7 @@
   function exportShortlistJson() {
     const ids = [...state.shortlist];
     if (!ids.length) {
-      showToast("No blueprints shortlisted yet — click ☆ on any card first.");
+      showToast(tr("bp.toast.none", "No blueprints shortlisted yet — click ☆ on any card first."));
       return;
     }
     const items = ids.map((id) => state.byId.get(id)).filter(Boolean);
@@ -194,7 +218,7 @@
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    showToast(`Exported ${items.length} shortlisted blueprints`);
+    showToast(tr("bp.toast.exported", "Exported {n} shortlisted blueprints", { n: items.length }));
   }
 
   function decodeBlueprintGeometry(bpId) {
@@ -266,7 +290,7 @@
     state.loading = true;
     const grid = $("bp-grid");
     if (grid) {
-      grid.innerHTML = `<div class="bp-loading-state">Loading compiled blueprints &amp; 3D CAD geometries…</div>`;
+      grid.innerHTML = `<div class="bp-loading-state">${esc(tr("bp.loading", "Loading compiled blueprints & 3D CAD geometries…"))}</div>`;
     }
     try {
       const idxUrl = IS_STATIC ? "./data/blueprints.json" : "/api/blueprints";
@@ -297,7 +321,7 @@
       }
     } catch (err) {
       if (grid) {
-        grid.innerHTML = `<div class="bp-loading-state bp-error">Failed to load Blueprint Library: ${esc(err.message)}</div>`;
+        grid.innerHTML = `<div class="bp-loading-state bp-error">${esc(tr("bp.loadFail", "Failed to load Blueprint Library: {msg}", { msg: err.message }))}</div>`;
       }
     } finally {
       state.loading = false;
@@ -311,21 +335,21 @@
     const byP = s.by_pool || {};
     const byS = s.by_source || {};
     const cards = [
-      { key: "v3", label: "★ CASEBANK-V3", val: byP.casebank_v3 || 0, sub: "300 new HD tasks · 0 ST2B", accent: "amber", action: () => setQuickFilter({ pool: "casebank_v3", source: "ALL", goldOnly: false, oracleOnly: false, shortlistOnly: false }) },
-      { key: "crafted", label: "CRAFTED MICRO-SETS", val: byP.crafted_microset || 0, sub: "64 Hand-crafted · 32 SO-101", accent: "teal", action: () => setQuickFilter({ pool: "crafted_microset", source: "ALL", goldOnly: true, oracleOnly: false, shortlistOnly: false }) },
-      { key: "oracle", label: "✓ ORACLE READY", val: s.oracle_ready_count || 0, sub: `${(s.oracle_ready_omr_hd_count || 0) + (s.oracle_ready_creative_count || 0)} Real LEGO & MOC`, accent: "green", action: () => setQuickFilter({ pool: "ALL", source: "ALL", goldOnly: false, oracleOnly: true, shortlistOnly: false }) },
-      { key: "creative", label: "CREATIVE MOC & NEW", val: s.oracle_ready_creative_count || byP.ldraw_creative || 0, sub: `Oracle Ready (${byP.ldraw_creative || 0} total)`, accent: "teal", action: () => setQuickFilter({ pool: "ldraw_creative", source: "ALL", goldOnly: false, oracleOnly: true, shortlistOnly: false }) },
-      { key: "omr_hd", label: "REAL LEGO OMR HD", val: s.oracle_ready_omr_hd_count || s.gold_omr_hd_count || 0, sub: `Oracle Ready (${byP.omr_hd || 0} total)`, accent: "teal", action: () => setQuickFilter({ pool: "omr_hd", source: "ALL", goldOnly: false, oracleOnly: true, shortlistOnly: false }) },
-      { key: "all", label: "ALL ARCHIVE", val: s.total || 0, sub: "7 unified pools", action: () => setQuickFilter({ pool: "ALL", source: "ALL", goldOnly: false, oracleOnly: false, shortlistOnly: false }) },
-      { key: "star", label: "★ SHORTLISTED", val: state.shortlist.size, valId: "bp-stat-shortlist-val", sub: "Saved in browser", accent: "amber", action: () => setQuickFilter({ pool: "ALL", source: "ALL", goldOnly: false, oracleOnly: false, shortlistOnly: true }) },
+      { key: "v3", label: tr("bp.stat.v3", "★ CASEBANK-V3"), val: byP.casebank_v3 || 0, sub: tr("bp.stat.v3sub", "300 new HD tasks · 0 ST2B"), accent: "amber", action: () => setQuickFilter({ pool: "casebank_v3", source: "ALL", goldOnly: false, oracleOnly: false, shortlistOnly: false }) },
+      { key: "crafted", label: tr("bp.stat.crafted", "CRAFTED MICRO-SETS"), val: byP.crafted_microset || 0, sub: tr("bp.stat.craftedSub", "64 Hand-crafted · 32 SO-101"), accent: "teal", action: () => setQuickFilter({ pool: "crafted_microset", source: "ALL", goldOnly: true, oracleOnly: false, shortlistOnly: false }) },
+      { key: "oracle", label: tr("bp.stat.oracle", "✓ ORACLE READY"), val: s.oracle_ready_count || 0, sub: tr("bp.stat.oracleSub", "{n} Real LEGO & MOC", { n: (s.oracle_ready_omr_hd_count || 0) + (s.oracle_ready_creative_count || 0) }), accent: "green", action: () => setQuickFilter({ pool: "ALL", source: "ALL", goldOnly: false, oracleOnly: true, shortlistOnly: false }) },
+      { key: "creative", label: tr("bp.stat.creative", "CREATIVE MOC & NEW"), val: s.oracle_ready_creative_count || byP.ldraw_creative || 0, sub: tr("bp.stat.creativeSub", "Oracle Ready ({n} total)", { n: byP.ldraw_creative || 0 }), accent: "teal", action: () => setQuickFilter({ pool: "ldraw_creative", source: "ALL", goldOnly: false, oracleOnly: true, shortlistOnly: false }) },
+      { key: "omr_hd", label: tr("bp.stat.omr", "REAL LEGO OMR HD"), val: s.oracle_ready_omr_hd_count || s.gold_omr_hd_count || 0, sub: tr("bp.stat.creativeSub", "Oracle Ready ({n} total)", { n: byP.omr_hd || 0 }), accent: "teal", action: () => setQuickFilter({ pool: "omr_hd", source: "ALL", goldOnly: false, oracleOnly: true, shortlistOnly: false }) },
+      { key: "all", label: tr("bp.stat.all", "ALL ARCHIVE"), val: s.total || 0, sub: tr("bp.stat.allSub", "7 unified pools"), action: () => setQuickFilter({ pool: "ALL", source: "ALL", goldOnly: false, oracleOnly: false, shortlistOnly: false }) },
+      { key: "star", label: tr("bp.stat.star", "★ SHORTLISTED"), val: state.shortlist.size, valId: "bp-stat-shortlist-val", sub: tr("bp.stat.starSub", "Saved in browser"), accent: "amber", action: () => setQuickFilter({ pool: "ALL", source: "ALL", goldOnly: false, oracleOnly: false, shortlistOnly: true }) },
     ];
     strip.innerHTML = cards
       .map(
         (c) => `
       <button type="button" class="bp-stat-card ${c.accent ? `accent-${c.accent}` : ""}" data-stat-key="${c.key}">
-        <span class="bp-stat-label">${c.label}</span>
+        <span class="bp-stat-label">${esc(c.label)}</span>
         <strong class="bp-stat-val" ${c.valId ? `id="${c.valId}"` : ""}>${Number(c.val).toLocaleString("en-US")}</strong>
-        <span class="bp-stat-sub">${c.sub}</span>
+        <span class="bp-stat-sub">${esc(c.sub)}</span>
       </button>`
       )
       .join("");
@@ -481,11 +505,11 @@
     const total = state.filtered.length;
     const shown = Math.min(total, state.shownCount);
     if (countEl) {
-      countEl.textContent = `Showing ${shown.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} blueprints`;
+      countEl.textContent = tr("bp.showing", "Showing {shown} of {total} blueprints", { shown: shown.toLocaleString("en-US"), total: total.toLocaleString("en-US") });
     }
 
     if (!total) {
-      grid.innerHTML = `<div class="bp-loading-state">No blueprints match the active filters. Try clearing search or toggling off a chip.</div>`;
+      grid.innerHTML = `<div class="bp-loading-state">${esc(tr("bp.empty", "No blueprints match the active filters. Try clearing search or toggling off a chip."))}</div>`;
       if (moreWrap) moreWrap.hidden = true;
       return;
     }
@@ -523,7 +547,7 @@
       moreWrap.hidden = rem <= 0;
       if (rem > 0) {
         const step = Math.min(36, rem);
-        moreBtn.textContent = `Load ${step} More (${rem.toLocaleString("en-US")} remaining)`;
+        moreBtn.textContent = tr("bp.more", "Load {step} More ({rem} remaining)", { step, rem: rem.toLocaleString("en-US") });
       }
     }
   }
@@ -532,10 +556,12 @@
     const starred = state.shortlist.has(b.id);
     const modeInfo =
       b.pool === "crafted_microset"
-        ? { label: "Hand-Crafted HD", cls: "bp-mode-exact" }
+        ? { label: tr("bp.badge.hand", "Hand-Crafted HD"), cls: "bp-mode-exact" }
         : b.pool === "st2b_hd"
-        ? { label: "HD Finished", cls: "bp-mode-exact" }
-        : MODE_META[b.import_mode] || { label: b.import_mode, cls: "bp-mode-std" };
+        ? { label: tr("bp.badge.finished", "HD Finished"), cls: "bp-mode-exact" }
+        : MODE_META[b.import_mode]
+        ? { label: modeLabel(b.import_mode), cls: MODE_META[b.import_mode].cls }
+        : { label: b.import_mode, cls: "bp-mode-std" };
     const poolCls =
       b.pool === "crafted_microset" ? "pool-crafted"
       : b.pool === "ldraw_creative" ? "pool-hd"
@@ -544,33 +570,33 @@
       : b.pool === "casebank_v1" ? "pool-v1"
       : b.pool === "casebank_v2" ? "pool-v2" : "pool-10k";
     const poolTxt =
-      b.pool === "crafted_microset" ? "Crafted"
-      : b.pool === "ldraw_creative" ? (b.source === "LDraw_Forum_MOC" || b.source === "GitHub_LDraw_MOC" ? "Community MOC" : "Forum New Set")
-      : b.pool === "omr_hd" ? "Real LEGO HD"
-      : b.pool === "st2b_hd" ? "ST2B HD"
+      b.pool === "crafted_microset" ? tr("bp.badge.crafted", "Crafted")
+      : b.pool === "ldraw_creative" ? (b.source === "LDraw_Forum_MOC" || b.source === "GitHub_LDraw_MOC" ? tr("bp.badge.moc", "Community MOC") : tr("bp.badge.forumNew", "Forum New Set"))
+      : b.pool === "omr_hd" ? tr("bp.badge.hd", "Real LEGO HD")
+      : b.pool === "st2b_hd" ? tr("bp.badge.st2b", "ST2B HD")
       : b.pool === "casebank_v1" ? `v1 · ${b.split.replace("v1_", "")}`
-      : b.pool === "casebank_v2" ? `v2 · ${b.split.replace("v2_", "")}` : "10k Train";
-    const srcTxt = SOURCE_SHORT[b.source] || b.source_label || b.source;
+      : b.pool === "casebank_v2" ? `v2 · ${b.split.replace("v2_", "")}` : tr("bp.badge.10k", "10k Train");
+    const srcTxt = sourceLabel(b.source, b.source_label);
 
     const tags = [];
-    if (b.oracle_ready) tags.push(`<span class="bp-tag tag-oracle">✓ Oracle</span>`);
-    if (b.quality_tier === "gold") tags.push(`<span class="bp-tag tag-gold">GOLD ${b.quality_score || ""}</span>`);
-    if (b.has_slopes) tags.push(`<span class="bp-tag tag-so101">Slopes</span>`);
-    if (b.has_arches) tags.push(`<span class="bp-tag tag-gold">Arches</span>`);
-    if (b.has_panels) tags.push(`<span class="bp-tag tag-plate">Panels</span>`);
-    if (b.has_wedges) tags.push(`<span class="bp-tag tag-so101">Wedges</span>`);
-    if (b.has_jumpers) tags.push(`<span class="bp-tag tag-bi">Jumper</span>`);
-    if (b.has_rounds) tags.push(`<span class="bp-tag tag-plate">Rounds</span>`);
-    if (b.has_tiles) tags.push(`<span class="bp-tag tag-bi">Tiles</span>`);
-    if (b.has_transparent) tags.push(`<span class="bp-tag tag-plate">Glass</span>`);
-    if (!b.has_slopes && !b.has_tiles && b.has_plates) tags.push(`<span class="bp-tag tag-plate">${b.plate_count} plates</span>`);
+    if (b.oracle_ready) tags.push(`<span class="bp-tag tag-oracle">${esc(tr("bp.tag.oracle", "✓ Oracle"))}</span>`);
+    if (b.quality_tier === "gold") tags.push(`<span class="bp-tag tag-gold">${esc(tr("bp.tag.gold", "GOLD {n}", { n: b.quality_score || "" }))}</span>`);
+    if (b.has_slopes) tags.push(`<span class="bp-tag tag-so101">${esc(tr("bp.tag.slopes", "Slopes"))}</span>`);
+    if (b.has_arches) tags.push(`<span class="bp-tag tag-gold">${esc(tr("bp.tag.arches", "Arches"))}</span>`);
+    if (b.has_panels) tags.push(`<span class="bp-tag tag-plate">${esc(tr("bp.tag.panels", "Panels"))}</span>`);
+    if (b.has_wedges) tags.push(`<span class="bp-tag tag-so101">${esc(tr("bp.tag.wedges", "Wedges"))}</span>`);
+    if (b.has_jumpers) tags.push(`<span class="bp-tag tag-bi">${esc(tr("bp.tag.jumper", "Jumper"))}</span>`);
+    if (b.has_rounds) tags.push(`<span class="bp-tag tag-plate">${esc(tr("bp.tag.rounds", "Rounds"))}</span>`);
+    if (b.has_tiles) tags.push(`<span class="bp-tag tag-bi">${esc(tr("bp.tag.tiles", "Tiles"))}</span>`);
+    if (b.has_transparent) tags.push(`<span class="bp-tag tag-plate">${esc(tr("bp.tag.glass", "Glass"))}</span>`);
+    if (!b.has_slopes && !b.has_tiles && b.has_plates) tags.push(`<span class="bp-tag tag-plate">${esc(tr("bp.tag.plates", "{n} plates", { n: b.plate_count }))}</span>`);
     if (b.so101_feasible) tags.push(`<span class="bp-tag tag-so101">SO-101</span>`);
-    if (b.bimanual_support) tags.push(`<span class="bp-tag tag-bi">Bimanual</span>`);
+    if (b.bimanual_support) tags.push(`<span class="bp-tag tag-bi">${esc(tr("bp.tag.bimanual", "Bimanual"))}</span>`);
     if (b.cuboid_fraction != null) {
-      tags.push(`<span class="bp-tag tag-cuboid">${Math.round(b.cuboid_fraction * 100)}% fit</span>`);
+      tags.push(`<span class="bp-tag tag-cuboid">${esc(tr("bp.tag.fit", "{n}% fit", { n: Math.round(b.cuboid_fraction * 100) }))}</span>`);
     }
     if (b.source === "LDraw_OMR" && !b.is_full_set) {
-      tags.push(`<span class="bp-tag tag-frag">Sub-part</span>`);
+      tags.push(`<span class="bp-tag tag-frag">${esc(tr("bp.tag.sub", "Sub-part"))}</span>`);
     }
 
     const swatches = (b.colors || [])
@@ -579,7 +605,7 @@
       .join("");
 
     return `
-      <article class="bp-card" data-bp-id="${esc(b.id)}" tabindex="0" role="button" aria-label="Inspect blueprint ${esc(b.title)}">
+      <article class="bp-card" data-bp-id="${esc(b.id)}" tabindex="0" role="button" aria-label="${esc(tr("bp.cardAria", "Inspect blueprint {title}", { title: b.title }))}">
         <div class="bp-canvas-wrap">
           <canvas class="bp-card-canvas" data-bp-id="${esc(b.id)}"></canvas>
           <div class="bp-card-top-badges">
@@ -587,9 +613,9 @@
             <span class="bp-mode-badge ${modeInfo.cls}">${esc(modeInfo.label)}</span>
           </div>
           <button type="button" class="bp-star-btn ${starred ? "starred" : ""}" data-bp-id="${esc(b.id)}"
-            title="Toggle shortlist" aria-pressed="${starred ? "true" : "false"}">${starred ? "★" : "☆"}</button>
+            title="${esc(tr("bp.starTitle", "Toggle shortlist"))}" aria-pressed="${starred ? "true" : "false"}">${starred ? "★" : "☆"}</button>
           <div class="bp-card-bottom-overlay">
-            <span class="bp-pieces-pill mono">${b.pieces} pcs · ${b.layers}L</span>
+            <span class="bp-pieces-pill mono">${esc(tr("bp.pcsLayers", "{p} pcs · {l}L", { p: b.pieces, l: b.layers }))}</span>
             <div class="bp-swatches">${swatches}</div>
           </div>
         </div>
@@ -627,7 +653,7 @@
       $("bpm-pos").textContent = idxInFiltered >= 0 ? `${idxInFiltered + 1} / ${state.filtered.length}` : "";
     }
     if ($("bpm-kicker")) {
-      $("bpm-kicker").textContent = `${POOL_LABELS[b.pool] || b.pool} · ${b.source_label || b.source} · ${b.import_mode}`;
+      $("bpm-kicker").textContent = `${poolLabel(b.pool)} · ${sourceLabel(b.source, b.source_label)} · ${b.import_mode}`;
     }
     if ($("bpm-title")) $("bpm-title").textContent = b.title;
     if ($("bpm-subtitle")) $("bpm-subtitle").textContent = b.subtitle || b.display_id;
@@ -636,7 +662,7 @@
     if (starBtn) {
       const on = state.shortlist.has(bpId);
       starBtn.classList.toggle("starred", on);
-      starBtn.textContent = on ? "★ Shortlisted" : "☆ Shortlist";
+      starBtn.textContent = on ? tr("bpm.shortlisted", "★ Shortlisted") : tr("bpm.shortlist", "☆ Shortlist");
     }
 
     const bpGeom = decodeBlueprintGeometry(bpId);
@@ -654,10 +680,10 @@
       layerSlider.max = String(maxLayer);
       layerSlider.value = String(maxLayer);
     }
-    if (layerVal) layerVal.textContent = `L0–L${maxLayer} (${bricks.length} pcs)`;
+    if (layerVal) layerVal.textContent = tr("bpm.layerPcs", "L0–L{l} ({n} pcs)", { l: maxLayer, n: bricks.length });
     if (explodeSlider) explodeSlider.value = "0";
     if (explodeVal) explodeVal.textContent = "0%";
-    if (inspEl) inspEl.textContent = "Click any brick in the 3D canvas to inspect its part type, stud center, layer & color.";
+    if (inspEl) inspEl.textContent = tr("bpm.brickHint", "Click any brick in the 3D canvas to inspect its part type, stud center, layer & color.");
 
     // Initialize interactive 3D CAD viewer
     destroyViewer3d();
@@ -671,13 +697,15 @@
         onBrickSelect: (brk) => {
           if (!inspEl) return;
           if (!brk) {
-            inspEl.textContent = "Click any brick in the 3D canvas to inspect its part type, stud center, layer & color.";
+            inspEl.textContent = tr("bpm.brickHint", "Click any brick in the 3D canvas to inspect its part type, stud center, layer & color.");
+            state.lastBrick = null;
             return;
           }
+          state.lastBrick = brk;
           inspEl.innerHTML =
-            `<strong>${esc(brk.type)}</strong> · color <code>${esc(brk.colorName)}</code> · ` +
-            `studs <code>${brk.w}×${brk.h}</code> · ` +
-            `<code>z=${brk.zPlates}..${brk.zPlates + brk.heightPlates}p</code> (Layer ${brk.layer})`;
+            `<strong>${esc(brk.type)}</strong> · ${esc(tr("bpm.wordColor", "color"))} <code>${esc(brk.colorName)}</code> · ` +
+            `${esc(tr("bpm.wordStuds", "studs"))} <code>${brk.w}×${brk.h}</code> · ` +
+            `<code>z=${brk.zPlates}..${brk.zPlates + brk.heightPlates}p</code> (${esc(tr("bpm.wordLayer", "Layer"))} ${brk.layer})`;
         },
       });
       state.viewer3d.setBlueprint(bpGeom);
@@ -694,7 +722,7 @@
       layerSlider.oninput = () => {
         const ml = Number(layerSlider.value);
         const visCount = bricks.filter((x) => Math.floor(x.layer ?? 0) <= ml).length;
-        if (layerVal) layerVal.textContent = `L0–L${ml} (${visCount}/${bricks.length} pcs)`;
+        if (layerVal) layerVal.textContent = tr("bpm.layerVis", "L0–L{l} ({a}/{b} pcs)", { l: ml, a: visCount, b: bricks.length });
         state.viewer3d?.setMaxLayer?.(ml);
         redraw2d(ml);
       };
@@ -717,52 +745,53 @@
     const el = $("bpm-meta");
     if (!el) return;
     const rows = [
-      ["Blueprint ID", `<code class="mono">${esc(b.display_id)}</code>`],
-      ["Pool / Split", `${esc(POOL_LABELS[b.pool] || b.pool)} · <span class="mono">${esc(b.split)}</span>`],
-      ["Source", esc(b.source_label || b.source)],
-      ["Import Mode", `<code class="mono">${esc(b.import_mode)}</code>`],
-      ["Dimensions", `${b.pieces} pcs · ${b.layers} layers · ${b.plate_count} thin plates · Plate ${(bpGeom.baseplate_studs || [20, 20]).join("×")}`],
+      [tr("bpm.id", "Blueprint ID"), `<code class="mono">${esc(b.display_id)}</code>`],
+      [tr("bpm.poolSplit", "Pool / Split"), `${esc(poolLabel(b.pool))} · <span class="mono">${esc(b.split)}</span>`],
+      [tr("bpm.source", "Source"), esc(sourceLabel(b.source, b.source_label))],
+      [tr("bpm.mode", "Import Mode"), `<code class="mono">${esc(b.import_mode)}</code>`],
+      [tr("bpm.dims", "Dimensions"), esc(tr("bpm.dimsVal", "{p} pcs · {l} layers · {plates} thin plates · Plate {bp}", { p: b.pieces, l: b.layers, plates: b.plate_count, bp: (bpGeom.baseplate_studs || [20, 20]).join("×") }))],
     ];
     if (b.set_number) {
-      rows.push(["Real LEGO Set", `<strong>${esc(b.set_number)}</strong>${b.set_title ? ` — ${esc(b.set_title)}` : ""}`]);
+      rows.push([tr("bpm.set", "Real LEGO Set"), `<strong>${esc(b.set_number)}</strong>${b.set_title ? ` — ${esc(b.set_title)}` : ""}`]);
     }
     if (b.theme || b.year) {
-      rows.push(["Theme / Year", `${esc(b.theme || "—")}${b.year ? ` (${b.year})` : ""}`]);
+      rows.push([tr("bpm.theme", "Theme / Year"), `${esc(b.theme || "—")}${b.year ? ` (${b.year})` : ""}`]);
     }
     if (b.submodel) {
-      rows.push(["LDraw Submodel", `<code class="mono">${esc(b.submodel)}</code> (${b.is_full_set ? "Full/Semantic" : "Sub-part"})`]);
+      rows.push([tr("bpm.submodel", "LDraw Submodel"), `<code class="mono">${esc(b.submodel)}</code> (${esc(b.is_full_set ? tr("bpm.full", "Full/Semantic") : tr("bpm.subpart", "Sub-part"))})`]);
     }
     if (b.cuboid_fraction != null) {
       const pct = (b.cuboid_fraction * 100).toFixed(1);
-      const leaves = b.total_source_leaves != null ? ` (${b.total_source_leaves} source leaves)` : "";
-      rows.push(["Cuboid Fidelity", `<strong>${pct}%</strong> retained${leaves}`]);
+      const leaves = b.total_source_leaves != null ? ` (${esc(tr("bpm.leaves", "{n} source leaves", { n: b.total_source_leaves }))})` : "";
+      rows.push([tr("bpm.fidelity", "Cuboid Fidelity"), `<strong>${esc(tr("bpm.retained", "{n}% retained", { n: pct }))}</strong>${leaves}`]);
     }
     if (b.family) {
-      rows.push(["Family / Category", esc(b.family)]);
+      rows.push([tr("bpm.family", "Family / Category"), esc(b.family)]);
     }
     if (b.case_ids && b.case_ids.length) {
-      rows.push(["Casebank-v1 Tasks", b.case_ids.map((cid) => `<span class="bp-tag tag-so101 mono">${esc(cid)}</span>`).join(" ")]);
+      rows.push([tr("bpm.cases", "Casebank-v1 Tasks"), b.case_ids.map((cid) => `<span class="bp-tag tag-so101 mono">${esc(cid)}</span>`).join(" ")]);
     }
     if (b.color_policy) {
-      rows.push(["Color Policy", `<code class="mono">${esc(b.color_policy)}</code>`]);
+      rows.push([tr("bpm.color", "Color Policy"), `<code class="mono">${esc(b.color_policy)}</code>`]);
     }
     if (b.license) {
-      rows.push(["License", esc(b.license)]);
+      rows.push([tr("bpm.license", "License"), esc(b.license)]);
     }
 
+    const mark = (flag) => (flag ? tr("common.yes", "✓") : tr("common.no", "✕"));
     const embBadges = [
-      `<span class="bp-emb-pill ${b.oracle_ready ? "ok" : "no"}">Oracle Ready: ${b.oracle_ready ? "✓" : "✕"}</span>`,
-      `<span class="bp-emb-pill ${b.panda_feasible ? "ok" : "no"}">Panda Single: ${b.panda_feasible ? "✓" : "✕"}</span>`,
-      `<span class="bp-emb-pill ${b.r1lite_feasible ? "ok" : "no"}">R1-Lite: ${b.r1lite_feasible ? "✓" : "✕"}</span>`,
-      `<span class="bp-emb-pill ${b.dual_feasible ? "ok" : "no"}">Dual-Panda: ${b.dual_feasible ? "✓" : "✕"}</span>`,
-      `<span class="bp-emb-pill ${b.so101_feasible ? "ok" : "no"}">SO-101: ${b.so101_feasible ? "✓" : "✕"}</span>`,
-      b.bimanual_support ? `<span class="bp-emb-pill warn">Requires Bimanual Active Support</span>` : "",
+      `<span class="bp-emb-pill ${b.oracle_ready ? "ok" : "no"}">${esc(tr("bpm.oracle", "Oracle Ready: {v}", { v: mark(b.oracle_ready) }))}</span>`,
+      `<span class="bp-emb-pill ${b.panda_feasible ? "ok" : "no"}">${esc(tr("bpm.panda", "Panda Single: {v}", { v: mark(b.panda_feasible) }))}</span>`,
+      `<span class="bp-emb-pill ${b.r1lite_feasible ? "ok" : "no"}">${esc(tr("bpm.r1", "R1-Lite: {v}", { v: mark(b.r1lite_feasible) }))}</span>`,
+      `<span class="bp-emb-pill ${b.dual_feasible ? "ok" : "no"}">${esc(tr("bpm.dual", "Dual-Panda: {v}", { v: mark(b.dual_feasible) }))}</span>`,
+      `<span class="bp-emb-pill ${b.so101_feasible ? "ok" : "no"}">${esc(tr("bpm.so", "SO-101: {v}", { v: mark(b.so101_feasible) }))}</span>`,
+      b.bimanual_support ? `<span class="bp-emb-pill warn">${esc(tr("bpm.needBi", "Requires Bimanual Active Support"))}</span>` : "",
     ].join("");
 
     el.innerHTML = `
       <div class="bpm-emb-row">${embBadges}</div>
       <dl class="bpm-dl">
-        ${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}
+        ${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}
       </dl>
     `;
   }
@@ -973,9 +1002,20 @@
     ensureLoaded();
   }
 
+  function refreshLocale() {
+    updateShortlistBadge();
+    if (!state.loaded) return;
+    renderStatsStrip();
+    renderGrid();
+    if (state.openId && $("bp-modal") && !$("bp-modal").hidden) openModal(state.openId);
+  }
+
+  if (window.CodebrickI18n) window.CodebrickI18n.onChange(() => refreshLocale());
+
   window.CodebrickBlueprintsTab = {
     onActivate,
     openModal,
     closeModal,
+    refreshLocale,
   };
 })();

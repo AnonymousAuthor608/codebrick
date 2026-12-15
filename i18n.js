@@ -1,0 +1,1060 @@
+/* Codebrick Studio — EN / 中文. English values match the default UI exactly. */
+(function () {
+  "use strict";
+
+  /** [key, english, 中文] */
+  const PAIRS = [
+    ["meta.title", "Codebrick · Embodied Precision Assembly Benchmark & Studio", "Codebrick · 具身精密装配基准与工作室"],
+    ["brand.homeAria", "Codebrick Home", "Codebrick 首页"],
+    ["brand.sub", "PRECISION ASSEMBLY BENCHMARK", "精密装配基准"],
+    ["nav.aria", "Primary navigation", "主导航"],
+    ["nav.project", "Project Page", "项目主页"],
+    ["nav.casebank", "Casebank Explorer", "任务库探索"],
+    ["nav.blueprints", "Blueprint Library", "蓝图库"],
+    ["nav.live", "Live & Archive", "实时监控与回放"],
+    ["lang.group", "Language", "语言"],
+    ["search.label", "Search tasks…", "搜索任务…"],
+    ["search.title", "Quick Search Cases, Reels & Runs (⌘K)", "快速搜索任务、短片与评测 (⌘K)"],
+    ["hero.pill.official", "OFFICIAL BENCHMARK", "官方基准"],
+    ["hero.pill.isaac", "ISAAC SIM 5.1 · BRICKSIM", "ISAAC SIM 5.1 · BRICKSIM"],
+    ["hero.pill.drift", "0.000 mm REPLAY DRIFT", "0.000 mm 回放漂移"],
+    ["hero.kicker", "EMBODIED PRECISION ASSEMBLY & CLOSED-LOOP EVAL STUDIO", "具身精密装配与闭环评测工作室"],
+    ["hero.subtitle", "Replayable Robot Actions, Verified by Physics.", "可回放的机器人动作，由物理引擎核验。"],
+    ["hero.lead", "No kinematic snapping or visual shortcuts — every brick is grasped and pressed via <strong>20 Hz continuous Cartesian IK</strong> with native stud-contact physics, then audited in an isolated zero-privilege process for <strong>6D pose (≤ 2 mm / 5°), full connection topology, and a 1.0 s free-standing hold</strong>.", "没有运动学吸附或视觉捷径——每一块积木都通过<strong>20 Hz 连续笛卡尔 IK</strong>抓取并按压，使用原生凸点接触物理，再在隔离的零权限进程中审计<strong>6D 位姿（≤ 2 mm / 5°）、完整连接拓扑，以及 1.0 s 独立站立</strong>。"],
+    ["cta.watch", "▶ Watch Flagship Film", "▶ 观看旗舰影片"],
+    ["cta.explore", "Explore 384 Tasks →", "探索 384 个任务 →"],
+    ["cta.lite", "Lite Subset (100)", "精简子集 (100)"],
+    ["cta.live", "Live Wall", "实时大屏"],
+    ["hero.unmute", "🔇 Unmute", "🔇 开启声音"],
+    ["hero.audioOn", "🔊 Audio On", "🔊 声音已开"],
+    ["hero.chaptersAria", "Flagship film chapters", "旗舰影片章节"],
+    ["hero.provenanceFlagship", "FULL FLAGSHIP FILM", "完整旗舰影片"],
+    ["hero.provenanceFilm", "FULL FILM", "完整影片"],
+    ["hero.provenance1080", "FULL FILM · 1080P", "完整影片 · 1080P"],
+    ["hud.pcs", "2–106 pcs · 14-Color ABS", "2–106 件 · 14 色 ABS"],
+    ["hud.physics", "Native Stud Physics", "原生凸点物理"],
+    ["hud.drift", "384/384 Zero Drift", "384/384 零漂移"],
+    ["cta.moreReels", "More Reels ↗", "更多短片 ↗"],
+    ["marquee.kicker", "CURATED FLAGSHIP BUILDS · CLICK ANY CARD FOR 3D CAD BLUEPRINT", "精选旗舰作品 · 点击卡片查看 3D CAD 蓝图"],
+    ["marquee.h2", "Physics-Verified Gallery (2–106 Pieces · 14-Color ABS · 3.2 mm Plates)", "物理核验展廊（2–106 件 · 14 色 ABS · 3.2 mm 薄板）"],
+    ["cta.browseAll", "Browse All 384 Tasks →", "浏览全部 384 个任务 →"],
+    ["bp.hero.kicker", "INTERACTIVE 3D CAD BLUEPRINT STUDIO · REAL BENCHMARK GEOMETRY", "交互式 3D CAD 蓝图工作室 · 真实基准几何"],
+    ["bp.hero.h2", "Inspect Stud Topology, Explode Layers & Auto-Build", "检视凸点拓扑、爆炸分层与自动搭建"],
+    ["bp.hero.lead", "Driven directly by physics-verified ground-truth brick coordinates and stud connection graphs — spanning <strong>106-piece flagship hubs</strong>, <strong>dual-batch builds</strong>, and <strong>3.2 mm thin plates</strong>. Drag to orbit 360°, scroll to zoom, and click any brick to inspect its connections.", "直接由物理核验的真值积木坐标与凸点连接图驱动——覆盖<strong>106 件旗舰主体</strong>、<strong>双批次搭建</strong>与<strong>3.2 mm 薄板</strong>。拖拽 360° 环绕，滚轮缩放，点击任意积木查看连接。"],
+    ["bp.hero.tabsAria", "Featured 3D blueprints", "精选 3D 蓝图"],
+    ["bp.autoBuild", "▶ Auto-Build", "▶ 自动搭建"],
+    ["bp.pauseBuild", "⏸ Pause Build", "⏸ 暂停搭建"],
+    ["bp.presetsAria", "Camera presets", "相机预设"],
+    ["preset.iso", "ISO", "等轴"],
+    ["preset.front", "FRONT", "正面"],
+    ["preset.side", "SIDE", "侧面"],
+    ["preset.top", "TOP", "俯视"],
+    ["preset.isoTip", "Isometric", "等轴测"],
+    ["preset.frontTip", "Front", "正视图"],
+    ["preset.sideTip", "Side", "侧视图"],
+    ["preset.topTip", "Top", "俯视图"],
+    ["bp.slice", "SLICE", "分层"],
+    ["bp.layerAria", "Layer Z-slice", "分层 Z 切片"],
+    ["bp.explodeCap", "EXPLODE", "爆炸视图"],
+    ["bp.explodeAria", "Exploded Z-gap", "爆炸视图 Z 间距"],
+    ["bp.inspStatic", "Hover or click any brick on the 3D stage to inspect footprint, layer & connections.", "悬停或点击 3D 舞台上的积木，查看占地、层与连接。"],
+    ["bp.inspHint", "Hover or click any brick on the 3D stage to inspect footprint, layer & stud connections.", "悬停或点击 3D 舞台上的积木，查看占地、层与凸点连接。"],
+    ["bp.orbitHint", "↻ DRAG 360° · SCROLL ZOOM · DBL-CLICK RESET", "↻ 拖拽 360° · 滚轮缩放 · 双击复位"],
+    ["bp.openCase", "Open Full Case Card →", "打开完整任务卡 →"],
+    ["bp.hud", "CAD ISO 3D · ORBIT + ZOOM", "CAD 等轴 3D · 环绕 + 缩放"],
+    ["zoom.out", "Zoom out", "缩小"],
+    ["zoom.reset", "Reset view", "重置视图"],
+    ["zoom.in", "Zoom in", "放大"],
+    ["bp.canvasAria", "Interactive 3D CAD brick blueprint", "交互式 3D CAD 积木蓝图"],
+    ["bp.foot.sort", "KAHN TOPOLOGICAL DEPTH SORT · STUD OCCLUSION CULL", "KAHN 拓扑深度排序 · 凸点遮挡剔除"],
+    ["bp.foot.click", "CLICK BRICK TO ISOLATE NEIGHBORS", "点击积木以隔离相邻件"],
+    ["bento.kicker", "BENCHMARK TAXONOMY · 228 ZERO-LEAKAGE MOTHER GROUPS", "基准分类法 · 228 个零泄漏母组"],
+    ["bento.h2", "Four Core Assembly Dimensions: From 2-Brick Snaps to 106-Piece Hubs & Blind Repair", "四大装配维度：从 2 块卡接到 106 件主体与盲修"],
+    ["bento.lead", "Spanning foundational geometry, long-horizon full builds, zero-break incremental completion, and paired fault diagnosis — strictly split into 263 Dev and 121 Held-Out tasks via 3D voxel IoU isolation.", "覆盖基础几何、长程完整搭建、零断裂增量补全，以及成对故障诊断——通过 3D 体素 IoU 隔离，严格划分为 263 个开发集 (Dev) 与 121 个留出集 (Held-Out) 任务。"],
+    ["emb.kicker", "CROSS-EMBODIMENT MANIPULATION · 4 ROBOT PLATFORMS · HOVER TO PLAY", "跨具身操作 · 4 种机器人平台 · 悬停播放"],
+    ["emb.h2", "Same Public RGB-D Interface Across Four Robot Morphologies", "四种机器人形态共用同一套公开 RGB-D 接口"],
+    ["cta.allReels", "All Studio Reels →", "全部工作室短片 →"],
+    ["funnel.kicker", "EMBODIMENT COVERAGE & BIMANUAL COOPERATION", "具身覆盖与双臂协同"],
+    ["funnel.h2", "4-Embodiment Capability Funnel & Dual-Arm Planning", "四具身能力漏斗与双臂规划"],
+    ["funnel.lead", "Zero-leakage geometric & kinematic screening across all 4 hardware profiles, paired with general 3-stage TPG bimanual stabilization and 4-stage hardware calibration.", "对全部 4 种硬件轮廓做零泄漏几何与运动学筛选，并配合通用三阶段 TPG 双臂稳定与四阶段硬件标定。"],
+    ["vla.kicker", "OPEN-SOURCE BLUEPRINT COMPILER & CLOSED-LOOP VLA DATA ENGINE", "开源蓝图编译器与闭环 VLA 数据引擎"],
+    ["vla.h2", "3-Source Compilation & Domain-Randomized Rollouts", "三源编译与域随机化回放"],
+    ["vla.lead", "Automated ingestion from StableText2Brick, LDraw OMR, and APEX-MR through static equilibrium & voxel anti-leakage, feeding 20 Hz closed-loop capture, chaos recovery, and offline rerendering.", "从 StableText2Brick、LDraw OMR 与 APEX-MR 自动入库，经静力平衡与体素防泄漏，供给 20 Hz 闭环采集、混沌恢复与离线重渲染。"],
+    ["repair.kicker", "INTERACTIVE VISUAL DIAGNOSTICS · CATEGORY D (62 PAIRED CASES)", "交互式视觉诊断 · D 类（62 组成对任务）"],
+    ["repair.h2", "Blind Fault Diagnosis & Zero-Touch Restraint", "盲故障诊断与零接触克制"],
+    ["repair.lead", "Every Category D task pairs an identical public prompt across two scenes: in the <strong>Fault</strong> trial, the robot must pinpoint and fix the defect with <strong>0 broken protected edges</strong>; in the <strong>Healthy</strong> control, it must recognize structural integrity and finish with <strong>0.0 N zero-contact restraint</strong>.", "每个 D 类任务用同一条公开指令配对两个场景：在<strong>故障</strong>试次中，机器人必须定位并修复缺陷，且<strong>受保护边断裂数为 0</strong>；在<strong>健康</strong>对照中，它必须识别结构完好，并以<strong>0.0 N 零接触克制</strong>结束。"],
+    ["repair.modeHealthy", "Fault (Before) vs Healthy", "故障（修复前）对比健康"],
+    ["repair.modeRepaired", "Fault (Before) vs Repaired (After)", "故障（修复前）对比修复后"],
+    ["repair.heatmap", "Public Pixel-Diff Heatmap", "公开像素差分热图"],
+    ["repair.altRight", "Healthy control or repaired state", "健康对照或修复后状态"],
+    ["repair.altFault", "Pre-repair fault state", "修复前故障状态"],
+    ["repair.altHeat", "Public pixel difference heatmap", "公开像素差分热图"],
+    ["repair.compareAria", "Drag to compare pre-repair fault against healthy or repaired state", "拖拽对比修复前故障与健康或修复后状态"],
+    ["repair.faultBefore", "FAULT · BEFORE REPAIR", "故障 · 修复前"],
+    ["repair.faultHeat", "FAULT · PIXEL-DIFF HEATMAP", "故障 · 像素差分热图"],
+    ["repair.healthy", "HEALTHY · ZERO-TOUCH", "健康 · 零接触"],
+    ["repair.repaired", "REPAIRED · AFTER REPAIR", "已修复 · 修复后"],
+    ["wt.kicker", "AUTHENTIC CLOSED-LOOP TRACE · STATION-16 · H0 8/18 → H1 18/18", "真实闭环轨迹 · STATION-16 · H0 8/18 → H1 18/18"],
+    ["wt.h2", "Code → Physics → Visual Self-Correction Walkthrough", "代码 → 物理 → 视觉自校正演练"],
+    ["wt.lead", "Inspect the real zero-privilege Code-as-Policies loop: dual RGB-D observations, authentic Python robot scripts, 20 Hz IK + 80 N force guard, and visual error recovery.", "检视真实的零权限代码即策略循环：双 RGB-D 观测、真实 Python 机器人脚本、20 Hz IK + 80 N 力保护，以及视觉误差恢复。"],
+    ["wt.modelPill", "MODEL RUN · REAL LOGS", "模型运行 · 真实日志"],
+    ["wt.paper", "View Paper Pipeline Figure ↗", "查看论文流水线图 ↗"],
+    ["wt.stepsAria", "Closed-loop execution steps", "闭环执行步骤"],
+    ["wt.codeBadge", "128 MiB SANDBOX · 20 Hz IK", "128 MiB 沙箱 · 20 Hz IK"],
+    ["scale.kicker", "CLOSED-LOOP ADVANTAGE · VERIFIED SCALING PANEL", "闭环优势 · 已核验规模曲线"],
+    ["scale.h2", "Open-Loop H0 vs Closed-Loop Revision H1 Scaling Curve", "开环 H0 对比闭环修订 H1 的规模曲线"],
+    ["scale.lead", "Median pose completion across identical 16 / 32 / 64-piece layouts (Station / Bridge / Chair): closed-loop visual revision yields 2.2×–8.3× gains.", "在相同的 16 / 32 / 64 件布局（Station / Bridge / Chair）上比较位姿完成中位数：闭环视觉修订带来 2.2×–8.3× 提升。"],
+    ["comp.kicker", "BENCHMARK COMPOSITION · ZERO-DRIFT VERIFICATION", "基准构成 · 零漂移核验"],
+    ["comp.h2", "Split Distribution, Difficulty Tiers & Physical Features", "划分分布、难度层级与物理特征"],
+    ["comp.lead", "Every task independently replayed across isolated processes with deterministic physics validation.", "每个任务都在隔离进程中独立回放，并做确定性物理核验。"],
+    ["theater.kicker", "OFFICIAL FLAGSHIP FILM & CURATED STUDIO REELS · 1080P RTX", "官方旗舰影片与精选工作室短片 · 1080P RTX"],
+    ["theater.h2", "Flagship Showcase & Categorized Studio Reels", "旗舰展映与分类工作室短片"],
+    ["theater.lead", "Watch the full narrated flagship film with chapter navigation, or switch directly to focused RTX reels covering closed-loop recovery, 2–106 piece scale, blind repair, dual-arm cooperation, and cross-robot transfer.", "观看带章节导航的完整旁白旗舰影片，或直接切换到聚焦的 RTX 短片：闭环恢复、2–106 件规模、盲修、双臂协同与跨机器人迁移。"],
+    ["theater.chapters", "CHAPTERS", "章节"],
+    ["theater.chaptersAria", "Film chapter markers", "影片章节标记"],
+    ["theater.provDefault", "MODEL + ENGINEERING", "模型 + 工程"],
+    ["lb.kicker", "FRONTIER MODEL LEADERBOARD · STRICT PHYSICAL EVALUATION", "前沿模型排行榜 · 严格物理评测"],
+    ["lb.h2", "Model Evaluation Leaderboard", "模型评测排行榜"],
+    ["lb.lead", "Grouped by benchmark panel to prevent cross-protocol distortion. Strict pass requires ≤ 2 mm / 5° pose accuracy, 100% connection topology, 0 extra edges, and a 1.0 s free-standing hold.", "按基准面板分组，避免跨协议失真。严格通过要求位姿误差 ≤ 2 mm / 5°、连接拓扑 100%、多余边为 0，以及 1.0 s 独立站立。"],
+    ["lb.panel.rua", "Codebrick-RUA / EFE", "Codebrick-RUA / EFE"],
+    ["lb.panel.h0h1", "Open vs. Closed-Loop (H0/H1)", "开环对比闭环 (H0/H1)"],
+    ["lb.panel.early", "Early Expansion", "早期扩展"],
+    ["lb.panel.all", "All Panels", "全部面板"],
+    ["lb.th.model", "Model / Track", "模型 / 赛道"],
+    ["lb.th.panel", "Panel", "面板"],
+    ["lb.th.episodes", "Episodes (Live / Done / Total)", "回合（实时 / 完成 / 总计）"],
+    ["lb.th.pass", "Strict Pass Rate", "严格通过率"],
+    ["lb.th.stud", "Stud Recall / Pose", "凸点召回 / 位姿"],
+    ["lb.th.geom", "Geom IoU / Edges", "几何 IoU / 边"],
+    ["lb.th.cost", "Avg Cost · Tokens", "平均成本 · Token"],
+    ["lb.th.action", "Action", "操作"],
+    ["suite.kicker", "EVALUATION LEDGER · MOTHER-GROUP EQUAL WEIGHTED", "评测账本 · 母组等权"],
+    ["suite.h2", "Evaluation Suites", "评测套件"],
+    ["suite.lead", "Indexed benchmark evaluation suites; click any suite to inspect full episode trajectories and camera replays in the Replay Wall.", "已索引的基准评测套件；点击任意套件，在回放大屏中查看完整回合轨迹与相机回放。"],
+    ["suite.refresh", "↻ Refresh Ledger", "↻ 刷新账本"],
+    ["suite.th.name", "Evaluation Suite", "评测套件"],
+    ["suite.th.proto", "Protocol / Split", "协议 / 划分"],
+    ["suite.th.models", "Models", "模型"],
+    ["suite.th.progress", "Progress (Live / Done / Reg)", "进度（实时 / 完成 / 登记）"],
+    ["suite.th.passed", "Strict Passed", "严格通过"],
+    ["suite.th.meq", "Mother-Eq. Pass", "母组等权通过"],
+    ["suite.th.tokens", "Output Tokens", "输出 Token"],
+    ["suite.th.action", "Action", "操作"],
+    ["case.ds.all", "All Tasks (384)", "全部任务 (384)"],
+    ["case.ds.lite", "Codebrick Lite (100)", "Codebrick 精简集 (100)"],
+    ["case.cat.all", "All", "全部"],
+    ["case.cat.a", "A · Foundations", "A · 基础"],
+    ["case.cat.b", "B · Full Works", "B · 完整作品"],
+    ["case.cat.c", "C · Completion", "C · 补全"],
+    ["case.cat.d", "D · Blind Repair", "D · 盲修"],
+    ["case.split.all", "All Splits", "全部划分"],
+    ["case.split.dev", "Dev", "开发集 (Dev)"],
+    ["case.split.heldout", "Held-Out", "留出集 (Held-Out)"],
+    ["case.visualTitle", "Switch case card preview between RTX Physics Render and CAD Assembly Blueprint", "在 RTX 物理渲染与 CAD 装配蓝图之间切换任务卡预览"],
+    ["case.visual.render", "RTX Render", "RTX 渲染"],
+    ["case.visual.bp", "CAD Blueprint", "CAD 蓝图"],
+    ["case.searchPh", "Search task ID (B203 / D102), title, family, mother group, mechanism…", "搜索任务 ID（B203 / D102）、标题、族、母组、机构…"],
+    ["case.tierAria", "Difficulty tier", "难度层级"],
+    ["case.tier.all", "All Tiers", "全部难度"],
+    ["case.tier.easy", "Easy", "简单"],
+    ["case.tier.medium", "Medium", "中等"],
+    ["case.tier.hard", "Hard", "困难"],
+    ["case.tier.flagship", "Flagship", "旗舰"],
+    ["case.tier.dualbatch", "DualBatch", "双批次"],
+    ["case.sortAria", "Sort order", "排序"],
+    ["case.sort.id", "Sort by Task ID", "按任务 ID"],
+    ["case.sort.eval", "Evaluated / Stud Recall ↓", "已评估 / 凸点召回 ↓"],
+    ["case.sort.piecesDesc", "Pieces: High → Low", "件数：高 → 低"],
+    ["case.sort.piecesAsc", "Pieces: Low → High", "件数：低 → 高"],
+    ["case.sort.cat", "Category A → D", "类别 A → D"],
+    ["flt.evaluated", "Evaluated", "已评估"],
+    ["flt.strictPass", "Strict Pass", "严格通过"],
+    ["flt.color14", "14-Color", "14 色"],
+    ["flt.dualBatch", "Dual-Batch", "双批次"],
+    ["flt.dualArm", "Dual-Arm", "双臂"],
+    ["flt.plates", "Thin Plates", "薄板"],
+    ["case.showing", "Showing 0 tasks", "显示 0 个任务"],
+    ["case.loadMore", "Load More Tasks", "加载更多任务"],
+    ["bplib.kicker", "UNIFIED CANONICAL BLUEPRINT CORPUS · REAL-TIME 3D CAD REVIEW", "统一规范蓝图语料 · 实时 3D CAD 审阅"],
+    ["bplib.h2", "Blueprint Library", "蓝图库"],
+    ["bplib.desc", "Default <strong>★ Gold Only</strong> view highlights Quality-Gate curated blueprints with 8 native BrickSim part types (<strong>Brick · Plate · Tile · Round · Slope · Arch · Panel/Window · Wedge · Jumper</strong> + Glass/Metallic &amp; 24-bit True RGB) across <strong>Real LEGO HD (245 unique sets / 2,195 OMR builds)</strong>, <strong>ST2B HD (180 across 19 everyday classes)</strong>, and <strong>64 Hand-Crafted Micro-Sets</strong> — plus full access to the <strong>4,044 archive</strong>. Click any card for 360° interactive 3D exploded CAD, layer slicing, 2D floorplan, and BOM.", "默认<strong>★ 仅金牌</strong>视图展示通过质量门精选的蓝图，含 8 种原生 BrickSim 零件（<strong>Brick · Plate · Tile · Round · Slope · Arch · Panel/Window · Wedge · Jumper</strong> + 玻璃/金属与 24 位真 RGB），覆盖<strong>真实乐高 HD（245 个独立套装 / 2,195 个 OMR 搭建）</strong>、<strong>ST2B HD（19 个日常类别共 180 个）</strong>与<strong>64 个手工微套装</strong>，并可访问<strong>4,044 归档</strong>。点击卡片可进行 360° 交互式 3D 爆炸 CAD、分层切片、二维平面图与物料清单。"],
+    ["bplib.reset", "Reset Filters", "重置筛选"],
+    ["bp.pool.all", "All Pools", "全部池"],
+    ["bp.pool.v3", "Casebank-v3 (262)", "Casebank-v3 (262)"],
+    ["bp.pool.crafted", "Crafted (64)", "手工 (64)"],
+    ["bp.pool.creative", "Creative MOCs & New", "创意 MOC 与新套装"],
+    ["bp.pool.omr", "Real LEGO HD", "真实乐高 HD"],
+    ["bp.pool.st2b", "ST2B HD (19 Cls)", "ST2B HD（19 类）"],
+    ["bp.pool.v1", "Casebank-v1", "Casebank-v1"],
+    ["bp.pool.v2", "Casebank-v2", "Casebank-v2"],
+    ["bp.pool.10k", "10k Archive", "10k 归档"],
+    ["bp.src.all", "All Sources", "全部来源"],
+    ["bp.src.omr", "Real LEGO · OMR", "真实乐高 · OMR"],
+    ["bp.src.moc", "Community MOC", "社区 MOC"],
+    ["bp.src.forum", "Forum New Sets", "论坛新套装"],
+    ["bp.src.st2b", "ST2B HD", "ST2B HD"],
+    ["bp.src.crafted", "Crafted", "手工"],
+    ["bp.src.raw", "ST2B Raw", "ST2B 原始"],
+    ["bp.src.proc", "Procedural", "程序生成"],
+    ["bp.src.wbm", "WorkBenchMark", "WorkBenchMark"],
+    ["bp.src.custom", "Custom", "自定义"],
+    ["bp.searchPh", "Search LEGO set # (6364-1, 10270-1), title, theme, submodel, family, ID…", "搜索乐高套装号（6364-1、10270-1）、标题、主题、子模型、族、ID…"],
+    ["bp.modeAria", "Import mode", "导入模式"],
+    ["bp.mode.all", "All Import Modes", "全部导入模式"],
+    ["bp.mode.ext", "omr_extended (100% HD True-RGB)", "omr_extended（100% HD 真彩）"],
+    ["bp.mode.core", "omr_extended_core (HD Multi-Part)", "omr_extended_core（HD 多零件）"],
+    ["bp.mode.exact", "omr_exact (100% Cuboid)", "omr_exact（100% 方块）"],
+    ["bp.mode.dp", "omr_dp_retiled (DP retiled)", "omr_dp_retiled（DP 重铺）"],
+    ["bp.mode.cuboid", "omr_cuboid_core (Legacy Cuboid)", "omr_cuboid_core（旧方块）"],
+    ["bp.mode.native", "exact (Native)", "exact（原生）"],
+    ["bp.mode.v1a", "v1_adapted", "v1_adapted"],
+    ["bp.mode.v1o", "v1_original", "v1_original"],
+    ["bp.sortAria", "Sort blueprints", "蓝图排序"],
+    ["bp.sort.default", "Sort: Quality & Curated", "排序：质量与精选"],
+    ["bp.sort.piecesDesc", "Pieces: High → Low", "件数：高 → 低"],
+    ["bp.sort.piecesAsc", "Pieces: Low → High", "件数：低 → 高"],
+    ["bp.sort.cuboid", "Cuboid Retention ↓", "方块保留率 ↓"],
+    ["bp.sort.year", "LEGO Set Year ↓", "乐高套装年份 ↓"],
+    ["bp.sort.id", "ID (A → Z)", "ID（A → Z）"],
+    ["bp.goldOnly", "★ Gold Only", "★ 仅金牌"],
+    ["bp.oracleOnly", "✓ Oracle Ready", "✓ 预言机就绪"],
+    ["bp.fullSets", "Full Sets", "完整套装"],
+    ["bp.r1lite", "R1-Lite", "R1-Lite"],
+    ["bp.so101", "SO-101", "SO-101"],
+    ["bp.bimanual", "Bimanual", "双臂"],
+    ["bp.shortPrefix", "★ Shortlisted (", "★ 已收藏（"],
+    ["bp.shortSuffix", ")", "）"],
+    ["bp.loadMore", "Load More Blueprints", "加载更多蓝图"],
+    ["live.wall", "LIVE BROADCAST WALL", "实时直播墙"],
+    ["live.sysTitle", "Host GPU and perception/planning service telemetry", "主机 GPU 与感知/规划服务遥测"],
+    ["live.h2", "Multi-Stream Live Evaluation Control Room", "多路实时评测控制室"],
+    ["live.meta", "Auto-syncs camera frames, script logs, and token usage every 2.5 s; pin any archived episode side-by-side for direct comparison.", "每 2.5 秒自动同步相机画面、脚本日志与 token 用量；可将任意归档回合并排固定以便直接对比。"],
+    ["live.cols.auto", "Auto", "自动"],
+    ["live.autoSync", "Auto-Sync", "自动同步"],
+    ["live.syncNow", "↻ Sync Now", "↻ 立即同步"],
+    ["live.clearPins", "Clear Pins", "清除固定"],
+    ["arch.kicker", "EPISODE ARCHIVE · FULL MODEL TRACE & SCORECARD", "回合归档 · 完整模型轨迹与记分卡"],
+    ["arch.h2", "Completed & Active Evaluation Episodes", "已完成与进行中的评测回合"],
+    ["arch.lead", "Browse all real model evaluation runs; open the turn-by-turn Replay Theater or pin runs onto the Live Wall.", "浏览全部真实模型评测运行；打开逐回合回放剧场，或固定到实时大屏。"],
+    ["arch.searchPh", "Search task ID, batch, or model name…", "搜索任务 ID、批次或模型名…"],
+    ["arch.batchAria", "Filter by batch", "按批次筛选"],
+    ["arch.batchAll", "All Batches", "全部批次"],
+    ["arch.modelAria", "Filter by model", "按模型筛选"],
+    ["arch.modelAll", "All Models", "全部模型"],
+    ["arch.stateAria", "Filter by state", "按状态筛选"],
+    ["arch.stateAll", "All States", "全部状态"],
+    ["arch.stateRunning", "Running (LIVE)", "运行中（实时）"],
+    ["arch.statePass", "Strict Pass", "严格通过"],
+    ["arch.stateFailed", "Failed", "失败"],
+    ["arch.stateInt", "Interrupted", "已中断"],
+    ["arch.catAria", "Filter by category", "按类别筛选"],
+    ["arch.catAll", "All Categories", "全部类别"],
+    ["cm.prev", "← Prev", "← 上一个"],
+    ["cm.next", "Next →", "下一个 →"],
+    ["cm.prevTitle", "Previous task (←)", "上一个任务（←）"],
+    ["cm.nextTitle", "Next task (→)", "下一个任务（→）"],
+    ["cm.close", "Close modal", "关闭对话框"],
+    ["cm.splitRtx", "RTX PHYSICS RENDER", "RTX 物理渲染"],
+    ["cm.splitToggleBp", "Switch to Blueprint", "切换到蓝图"],
+    ["cm.split3d", "3D CAD BLUEPRINT · INTERACTIVE", "3D CAD 蓝图 · 可交互"],
+    ["cm.orbit", "↻ ORBIT · ZOOM", "↻ 环绕 · 缩放"],
+    ["cm.trackCaption", "OFFICIAL TRACK V VISUAL BLUEPRINT · LOSSLESS INPUT", "官方 Track V 视觉蓝图 · 无损输入"],
+    ["cm.trackZoom", "Zoom Fullscreen ↗", "全屏放大 ↗"],
+    ["cm.altTrack", "Official Track V visual blueprint", "官方 Track V 视觉蓝图"],
+    ["cm.altRender", "Case render", "任务渲染"],
+    ["cm.altSplit", "Case render or blueprint", "任务渲染或蓝图"],
+    ["cm.faultCap", "Fault State (Before Repair)", "故障状态（修复前）"],
+    ["cm.healthyCap", "Healthy Control (Zero-Touch)", "健康对照（零接触）"],
+    ["cm.repairedCap", "Repaired Final State (After Repair)", "修复后最终状态"],
+    ["cm.altFault", "Pre-repair fault state", "修复前故障状态"],
+    ["cm.altHealthy", "Healthy control state", "健康对照状态"],
+    ["cm.altRepaired", "Post-repair final state", "修复后最终状态"],
+    ["cm.casePresetsAria", "Case 3D camera presets", "任务 3D 相机预设"],
+    ["cm.isoCap", "3D CAD Isometric View", "3D CAD 等轴视图"],
+    ["cm.dragTag", "↻ DRAG 360° · SCROLL ZOOM · CLICK BRICK", "↻ 拖拽 360° · 滚轮缩放 · 点击积木"],
+    ["cm.topCap", "Top-Down Stud Layout", "俯视凸点布局"],
+    ["cm.layerCtrl", "Layer Z-Slice", "分层 Z 切片"],
+    ["cm.explodeCtrl", "Explode", "爆炸视图"],
+    ["cm.highlightProt", "Highlight Protected", "高亮受保护件"],
+    ["cm.inspHint", "Click any brick to inspect ID, stud dimensions, layer & connected neighbors.", "点击积木查看 ID、凸点尺寸、层与相邻连接。"],
+    ["cm.goal", "Public Task Goal", "公开任务目标"],
+    ["cm.runs", "Linked Model Evaluations", "关联模型评测"],
+    ["cm.bom", "Brick Inventory (BOM)", "积木清单 (BOM)"],
+    ["cm.budget", "Physics & Execution Budget", "物理与执行预算"],
+    ["cm.vis", "Category D Public Visibility Audit (T3)", "D 类公开可见性审计 (T3)"],
+    ["cm.hashes", "Cryptographic Fingerprints & Paths", "密码学指纹与路径"],
+    ["replay.follow", "Follow Latest", "跟随最新"],
+    ["replay.pinToWall", "Pin to Wall", "固定到大屏"],
+    ["replay.unpin", "Unpin", "取消固定"],
+    ["replay.headCam", "HEAD CAMERA", "主视角相机"],
+    ["replay.wristCam", "WRIST CAMERA", "腕部相机"],
+    ["replay.altHead", "Head camera", "主视角相机"],
+    ["replay.altWrist", "Wrist camera", "腕部相机"],
+    ["replay.awaitHead", "Awaiting initial frame…", "等待初始帧…"],
+    ["replay.noWrist", "No wrist frame on this turn", "本回合无腕部画面"],
+    ["replay.play", "▶ Play", "▶ 播放"],
+    ["replay.pause", "⏸ Pause", "⏸ 暂停"],
+    ["replay.prevTurn", "Previous turn", "上一回合"],
+    ["replay.nextTurn", "Next turn", "下一回合"],
+    ["replay.timelineAria", "Episode turn timeline", "回合时间轴"],
+    ["replay.speedAria", "Playback speed", "播放速度"],
+    ["replay.turnsAria", "Episode turns", "回合列表"],
+    ["replay.overlays", "Overlays", "叠加层"],
+    ["replay.prevError", "Prev Error", "上一错误"],
+    ["replay.nextError", "Next Error", "下一错误"],
+    ["replay.nextAction", "Next Action", "下一动作"],
+    ["replay.plan", "H1 Stage Plan", "H1 阶段计划"],
+    ["replay.agentDecision", "Agent Decision", "智能体决策"],
+    ["replay.decisionAria", "Agent decision", "智能体决策"],
+    ["replay.expandThinking", "Expand Thinking", "展开思考"],
+    ["replay.submittedScript", "Model Reply / Submitted Python Script", "模型回复 / 提交的 Python 脚本"],
+    ["replay.payloadAria", "Payload view", "载荷视图"],
+    ["replay.readable", "Readable", "可读视图"],
+    ["replay.rawPayload", "Raw Payload", "原始载荷"],
+    ["replay.sandboxLog", "Sandbox Execution Log (stdout / stderr)", "沙箱执行日志（stdout / stderr）"],
+    ["replay.serviceTail", "Host Service Log Tail", "主机服务日志尾部"],
+    ["replay.halted", "HALTED", "提前停止"],
+    ["replay.error", "ERROR", "错误"],
+    ["replay.ok", "OK", "正常"],
+    ["replay.progress", "Progress", "进度"],
+    ["replay.last", "Last", "最近事件"],
+    ["replay.motion", "Motion", "运动"],
+    ["replay.probes", "Probes", "探测"],
+    ["replay.stdout", "Stdout", "标准输出"],
+    ["replay.phase.initial", "INITIAL", "初始"],
+    ["replay.phase.observe", "OBSERVE", "观察"],
+    ["replay.phase.probe", "PROBE", "探测"],
+    ["replay.phase.act", "ACT", "执行"],
+    ["replay.phase.recovery", "RECOVERY", "恢复"],
+    ["replay.phase.finish", "FINISH", "完成"],
+    ["replay.phase.thinking", "THINKING", "思考"],
+    ["cmd.aria", "Quick search command palette", "快速搜索命令面板"],
+    ["cmd.ph", "Jump to task (B203, D102, Lighthouse…), studio reel, or eval run…", "跳转到任务（B203、D102、Lighthouse…）、工作室短片或评测运行…"],
+    ["lbx.kicker", "HIGH-RESOLUTION REFERENCE", "高分辨率参考"],
+    ["lbx.title", "Figure Preview", "图示预览"],
+    ["lbx.close", "Close lightbox", "关闭灯箱"],
+    ["lbx.alt", "High resolution figure", "高分辨率图示"],
+    ["bpm.kicker", "BLUEPRINT INSPECTOR", "蓝图检视器"],
+    ["bpm.title", "Blueprint", "蓝图"],
+    ["bpm.prev", "← Prev", "← 上一个"],
+    ["bpm.next", "Next →", "下一个 →"],
+    ["bpm.prevTitle", "Previous blueprint (←)", "上一张蓝图（←）"],
+    ["bpm.nextTitle", "Next blueprint (→)", "下一张蓝图（→）"],
+    ["bpm.shortlist", "☆ Shortlist", "☆ 收藏"],
+    ["bpm.shortlisted", "★ Shortlisted", "★ 已收藏"],
+    ["bpm.shortTitle", "Toggle shortlist (S)", "切换收藏（S）"],
+    ["bpm.iso", "Iso", "等轴"],
+    ["bpm.front", "Front", "正面"],
+    ["bpm.side", "Side", "侧面"],
+    ["bpm.top", "Top", "俯视"],
+    ["bpm.spin", "⟳ Spin", "⟳ 旋转"],
+    ["bpm.layer", "Layer", "分层"],
+    ["bpm.layerAll", "All", "全部"],
+    ["bpm.explode", "Explode", "爆炸视图"],
+    ["bpm.brickHint", "Click any brick in the 3D canvas to inspect its part type, stud center, layer & color.", "点击 3D 画布中的积木，查看零件类型、凸点中心、层与颜色。"],
+    ["bpm.prov", "Provenance & Specification", "来源与规格"],
+    ["bpm.floor", "2D Top-Down Floorplan", "二维俯视平面图"],
+    ["bpm.bom", "Bill of Materials (BOM)", "物料清单 (BOM)"],
+    ["state.live", "LIVE", "实时"],
+    ["state.strict", "STRICT PASS", "严格通过"],
+    ["state.failed", "FAILED", "失败"],
+    ["state.interrupted", "INTERRUPTED", "已中断"],
+    ["state.fixture", "FIXTURE", "夹具"],
+    ["prov.model", "MODEL RUN", "模型运行"],
+    ["prov.engineering", "ENGINEERING REPLAY", "工程回放"],
+    ["sys.archive", "PUBLIC ARCHIVE", "公开归档"],
+    ["sys.gpuNa", "GPU N/A", "GPU 不可用"],
+    ["sys.on", "ON", "开启"],
+    ["sys.off", "OFF", "关闭"],
+    ["toast.refreshed", "Refreshed benchmark overview & ledger", "已刷新基准总览与账本"],
+    ["toast.synced", "Synced live streams", "已同步实时流"],
+    ["split.badge.dev", "DEV", "开发集"],
+    ["split.badge.ho", "HELD-OUT", "留出集"],
+    ["tier.Easy", "Easy", "简单"],
+    ["tier.Medium", "Medium", "中等"],
+    ["tier.Hard", "Hard", "困难"],
+    ["tier.Flagship", "Flagship", "旗舰"],
+    ["tier.DualBatch", "DualBatch", "双批次"],
+    ["cat.A", "A · Foundations", "A · 基础"],
+    ["cat.B", "B · Full Works", "B · 完整作品"],
+    ["cat.C", "C · Completion", "C · 补全"],
+    ["cat.D", "D · Blind Repair", "D · 盲修"],
+    ["seal.caption", "SHA-256 INTEGRITY SEALS (CLICK TO COPY)", "SHA-256 完整性封印（点击复制）"],
+    ["seal.heldout", "Held-Out Seal", "留出集封印"],
+    ["seal.registry", "Packet Registry", "数据包注册表"],
+    ["seal.lite", "Codebrick Lite Seal", "Codebrick 精简集封印"],
+    ["seal.copied", "Copied {name} SHA-256", "已复制 {name} SHA-256"],
+    ["hero.kpi.verified", "Physics-Verified Tasks", "物理核验任务"],
+    ["hero.kpi.drift", "Replay Drift ({a}/{b})", "回放漂移（{a}/{b}）"],
+    ["hero.kpi.liteCount", "{n} Tasks", "{n} 个任务"],
+    ["hero.kpi.lite", "Codebrick Lite Subset", "Codebrick 精简子集"],
+    ["hero.kpi.liveCount", "{n} LIVE", "{n} 实时"],
+    ["hero.kpi.runs", "{n} Runs", "{n} 次运行"],
+    ["hero.kpi.streams", "Active Parallel Streams", "活跃并行流"],
+    ["hero.kpi.archive", "Model Archive ({n} Pass)", "模型归档（{n} 通过）"],
+    ["badge.dev", "DEV", "开发集"],
+    ["badge.ho", "HELD-OUT", "留出集"],
+    ["bento.a.badge", "CATEGORY A · FOUNDATIONS", "A 类 · 基础"],
+    ["bento.a.title", "Foundational Geometry", "基础几何"],
+    ["bento.a.desc", "2–12 brick canonical topologies, overhangs, and symmetric supports testing fundamental grasp precision and native stud snap.", "2–12 块的规范拓扑、悬挑与对称支撑，检验基础抓取精度与原生凸点卡接。"],
+    ["bento.a.foot", "Dev {dev} / Held-Out {ho}", "开发集 (Dev) {dev} / 留出集 (Held-Out) {ho}"],
+    ["bento.b.badge", "CATEGORY B · FULL WORKS", "B 类 · 完整作品"],
+    ["bento.b.title", "Long-Horizon Full Builds", "长程完整搭建"],
+    ["bento.b.desc", "16–106 piece architectural builds featuring 14-color ABS, 3.2 mm thin plates, and dual-batch tray replenishment against drift.", "16–106 件建筑级搭建，含 14 色 ABS、3.2 mm 薄板，以及对抗漂移的双批次托盘补给。"],
+    ["bento.b.foot", "{n} Dual-Batch Flagships", "{n} 个双批次旗舰"],
+    ["bento.c.badge", "CATEGORY C · COMPLETION", "C 类 · 补全"],
+    ["bento.c.title", "Zero-Break Completion", "零断裂补全"],
+    ["bento.c.desc", "Extend, roof, or retrofit pre-assembled structures while v2 metrics audit 30 Hz physics trajectories for zero protected-edge breaks.", "在预装配结构上延伸、封顶或改造，同时 v2 指标以 30 Hz 审计物理轨迹，要求受保护边零断裂。"],
+    ["bento.c.foot", "30 Hz Protected-Edge Audit", "30 Hz 受保护边审计"],
+    ["bento.d.badge", "CATEGORY D · BLIND REPAIR", "D 类 · 盲修"],
+    ["bento.d.title", "Blind Diagnosis & Dual-Arm", "盲诊断与双臂"],
+    ["bento.d.desc", "Paired Fault vs Healthy trials under identical prompts: clear defects with 0 breaks, or prove 0.0 N zero-contact restraint on healthy builds.", "同一指令下的故障对健康试次：以 0 断裂清除缺陷，或在健康搭建上证明 0.0 N 零接触克制。"],
+    ["bento.d.foot", "{n} Dual-Panda Cooperative", "{n} 个双 Panda 协同"],
+    ["bento.count", "{n} Tasks", "{n} 个任务"],
+    ["bento.filter", "Filter Explorer →", "在任务库中筛选 →"],
+    ["emb.hover", "▶ HOVER TO PLAY", "▶ 悬停播放"],
+    ["emb.panda.kicker", "7-DOF SINGLE-ARM", "7 自由度单臂"],
+    ["emb.panda.title", "Franka Panda", "Franka Panda"],
+    ["emb.panda.desc", "Primary precision benchmark executing 2–106 pc builds, 3.2 mm thin plates, and dual-batch replenishment under 80 N force guard.", "主精度基准：在 80 N 力保护下完成 2–106 件搭建、3.2 mm 薄板与双批次补给。"],
+    ["emb.panda.left", "{n}% Coverage", "{n}% 覆盖"],
+    ["emb.panda.right", "2–106 pcs · 0.000 mm Drift", "2–106 件 · 0.000 mm 漂移"],
+    ["emb.dual.kicker", "OPPOSED DUAL-ARM", "对置双臂"],
+    ["emb.dual.title", "Dual Franka Panda", "双 Franka Panda"],
+    ["emb.dual.desc", "Synchronized bimanual workspace partitioning, active lean-in hold stabilization, and non-crossing TPG repair planning.", "同步双臂工作空间划分、主动探入扶持稳定，以及不交叉的 TPG 修复规划。"],
+    ["emb.dual.right", "TPG {a}/{b} Strict Pass", "TPG {a}/{b} 严格通过"],
+    ["emb.r1.kicker", "DUAL 6-DOF HUMANOID", "双 6 自由度人形"],
+    ["emb.r1.title", "Galaxea R1 Lite", "Galaxea R1 Lite"],
+    ["emb.r1.desc", "Locked ergonomic torso with dual A1X arms and 80 mm symmetrical jaws, unlocking the widest task geometry coverage.", "锁定的人机工学躯干、双 A1X 臂与 80 mm 对称夹爪，覆盖最广的任务几何。"],
+    ["emb.r1.right", "{a}/{b} Closed-Loop Pass", "{a}/{b} 闭环通过"],
+    ["emb.so.kicker", "OPEN-SOURCE 5-DOF", "开源 5 自由度"],
+    ["emb.so.title", "SO-101 Desktop Arm", "SO-101 桌面臂"],
+    ["emb.so.desc", "Zero-change public RGB-D interface calibrated and transferred directly onto a low-cost open-source tabletop manipulator.", "零改动的公开 RGB-D 接口，标定后直接迁移到低成本开源桌面机械臂。"],
+    ["emb.so.left", "{n}% Near-Field", "{n}% 近场"],
+    ["emb.so.right", "{a}/{b} RUA + Bench 7/7", "{a}/{b} RUA + 台架 7/7"],
+    ["funnel.screened", "{rate}% · {a}/{b} total screened", "{rate}% · 共筛选 {a}/{b}"],
+    ["funnel.tail", "{a}/{b} total screened", "共筛选 {a}/{b}"],
+    ["funnel.tip", "Static envelope {s}/{t} -> Order feasible {f}/{t}", "静态包络 {s}/{t} → 顺序可行 {f}/{t}"],
+    ["tpg.planner", "Dual-Arm TPG Planner", "双臂 TPG 规划器"],
+    ["tpg.strict", "{a} / {b} Strict", "{a} / {b} 严格通过"],
+    ["tpg.sub", "Repair {ra}/{rt} · Full {ba}/{bt}", "修复 {ra}/{rt} · 完整 {ba}/{bt}"],
+    ["tpg.r1", "Galaxea R1 Lite Calib", "Galaxea R1 Lite 标定"],
+    ["tpg.r1v", "{a} / {b} Closed-Loop", "{a} / {b} 闭环"],
+    ["tpg.tcp", "{n} mm TCP Residual", "{n} mm TCP 残差"],
+    ["tpg.so", "SO-101 Calib & Transfer", "SO-101 标定与迁移"],
+    ["tpg.sov", "{a} / {b} RUA Pass", "{a} / {b} RUA 通过"],
+    ["tpg.slip", "{n} mm Grasp Slip", "{n} mm 抓取滑移"],
+    ["vla.mothers", "External Mothers Qualified", "外部母组合格"],
+    ["vla.mothersSub", "{n} Thin-Plate · 100% Clearing", "{n} 薄板 · 100% 清空"],
+    ["vla.yield", "Closed-Loop Teacher Yield", "闭环教师产出"],
+    ["vla.yieldSub", "{n} Admitted Scale Rollouts", "{n} 个准入规模回放"],
+    ["vla.frames", "Dense 20 Hz Captures", "稠密 20 Hz 采集"],
+    ["vla.framesUnit", "{n} Frames", "{n} 帧"],
+    ["vla.chaos", "{n} Chaos Self-Recoveries", "{n} 次混沌自恢复"],
+    ["vla.rerender", "Offline Visual Rerender", "离线视觉重渲染"],
+    ["vla.psnrSub", "Min {n} dB · LeRobot Export", "最低 {n} dB · LeRobot 导出"],
+    ["vla.videoTitle", "Hover to play · Click to open in Video Theater", "悬停播放 · 点击在影片剧场打开"],
+    ["vla.videoCap", "4-Way Domain Randomization", "四向域随机化"],
+    ["vla.videoSame", "Same 20 Hz Trajectory", "同一 20 Hz 轨迹"],
+    ["vla.hoverOpen", "▶ HOVER / OPEN", "▶ 悬停 / 打开"],
+    ["repair.visCams", "Head depth Δ: {h} px · Wrist depth Δ: {w} px", "主视角深度 Δ：{h} px · 腕部深度 Δ：{w} px"],
+    ["repair.visOk", "Dual-camera public visibility verified", "双相机公开可见性已核验"],
+    ["repair.mechanism", "Mechanism: {m} · {arm} · {n} active bricks", "机构：{m} · {arm} · {n} 块活动积木"],
+    ["repair.armDual", "Dual Franka Panda", "双 Franka Panda"],
+    ["repair.armSingle", "Single Franka Panda", "单 Franka Panda"],
+    ["repair.inspect", "Inspect 3D Blueprint & Diff Heatmaps →", "检视 3D 蓝图与差分热图 →"],
+    ["repair.dualTag", " · Dual-Arm", " · 双臂"],
+    ["wt.cam.h0", "OPEN-LOOP H0 · 8/18 EDGES (FAIL)", "开环 H0 · 8/18 边（失败）"],
+    ["wt.cam.h1", "CLOSED-LOOP H1 · 18/18 EDGES (PASS)", "闭环 H1 · 18/18 边（通过）"],
+    ["wt.cam.head", "PUBLIC HEAD RGB-D", "公开主视角 RGB-D"],
+    ["wt.cam.wrist", "PUBLIC WRIST RGB-D", "公开腕部 RGB-D"],
+    ["wt.badge.pass", "STRICT PASS · 1.0s HOLD", "严格通过 · 1.0s 站立"],
+    ["wt.badge.force", "80 N FORCE GUARD ACTIVE", "80 N 力保护生效"],
+    ["wt.badge.api", "ZERO-PRIVILEGE PUBLIC API", "零权限公开 API"],
+    ["wt.outcome", "Outcome contrast:", "结果对比："],
+    ["wt.stepFile", "Step {n}/4", "步骤 {n}/4"],
+    ["wt.paperTitle", "Model Control & Physics Verification Pipeline (Paper Figure)", "模型控制与物理核验流水线（论文图）"],
+    ["wt.step.observe.label", "01 Observe RGB-D", "01 观察 RGB-D"],
+    ["wt.step.observe.title", "Head & Wrist RGB-D Point-Cloud Perception", "主视角与腕部 RGB-D 点云感知"],
+    ["wt.step.observe.summary", "Model inspects calibrated Head + Wrist RGB-D frames, segments bricks by color channel ratios, and projects 3D stud-top centroids into robot_base coordinates.", "模型检视已标定的主视角与腕部 RGB-D 帧，按颜色通道比例分割积木，并将 3D 凸点顶面质心投影到 robot_base 坐标。"],
+    ["wt.step.observe.telemetry", "16 scattered bricks localized · 90th-percentile depth plane", "已定位 16 块散落积木 · 第 90 百分位深度平面"],
+    ["wt.step.synthesize.label", "02 Synthesize Python", "02 合成 Python"],
+    ["wt.step.synthesize.title", "Synthesize Self-Contained Robot() Control Module", "合成自包含的 Robot() 控制模块"],
+    ["wt.step.synthesize.summary", "Agent writes reusable assembly.py helpers converting world target stud coordinates into calibrated gripper wrist offsets with yaw compensation.", "智能体编写可复用的 assembly.py 辅助函数，将世界系目标凸点坐标转换为带偏航补偿的标定夹爪腕部位移。"],
+    ["wt.step.synthesize.telemetry", "Reply #3 · 21 closed-loop turns · 19 physics admissions", "回复 #3 · 21 个闭环回合 · 19 次物理准入"],
+    ["wt.step.execute.label", "03 20 Hz IK + 80 N Guard", "03 20 Hz IK + 80 N 保护"],
+    ["wt.step.execute.title", "Closed-Loop Grasp, Fine Seat & Force Monitoring", "闭环抓取、精细落位与力监测"],
+    ["wt.step.execute.summary", "PyRoki 20 Hz IK executes move_to_pose with 0.7 mm tolerance, micro-step fine seating, and 80 N contact force guard telemetry.", "PyRoki 20 Hz IK 以 0.7 mm 容差执行 move_to_pose，微步精细落位，并遥测 80 N 接触力保护。"],
+    ["wt.step.execute.telemetry", "20 Hz PyRoki IK · 0.7 mm tolerance · force_limited feedback", "20 Hz PyRoki IK · 0.7 mm 容差 · force_limited 反馈"],
+    ["wt.step.verify.label", "04 Visual Diff & Revision", "04 视觉差分与修订"],
+    ["wt.step.verify.title", "Post-Release Visual Audit & Strict Pass (8/18 → 18/18)", "释放后视觉审计与严格通过（8/18 → 18/18）"],
+    ["wt.step.verify.summary", "After releasing each brick, seen() re-verifies pose and clearance. Visual revision lifts Station-16 from H0 (8/18 edges FAIL) to H1 (18/18 edges STRICT PASS).", "每块积木释放后，seen() 重新核验位姿与间隙。视觉修订将 Station-16 从 H0（8/18 边失败）提升到 H1（18/18 边严格通过）。"],
+    ["wt.step.verify.telemetry", "H0: 8/18 edges FAIL → H1: 18/18 edges · 16/16 poses STRICT PASS", "H0：8/18 边失败 → H1：18/18 边 · 16/16 位姿严格通过"],
+    ["scale.h1", "H1 Closed-Loop Revision", "H1 闭环修订"],
+    ["scale.h0", "H0 Open-Loop Program", "H0 开环程序"],
+    ["scale.median", "MEDIAN 6D POSE COMPLETION (%)", "6D 位姿完成中位数（%）"],
+    ["scale.aria", "H0 vs H1 scaling curve across 16, 32, and 64 pieces", "16、32、64 件上的 H0 对比 H1 规模曲线"],
+    ["scale.tipH0", "{p} H0 Open-Loop: {pose}% pose · {edge}% edges", "{p} H0 开环：位姿 {pose}% · 边 {edge}%"],
+    ["scale.tipH1", "{p} H1 Closed-Loop: {pose}% pose · {edge}% edges ({gain} vs H0)", "{p} H1 闭环：位姿 {pose}% · 边 {edge}%（相对 H0 {gain}）"],
+    ["comp.barTip", "Dev {dev} / Held-Out {ho}", "开发集 (Dev) {dev} / 留出集 (Held-Out) {ho}"],
+    ["comp.drift", "{a}/{b} · {mm} mm DRIFT", "{a}/{b} · {mm} mm 漂移"],
+    ["comp.color14", "14-Color ABS", "14 色 ABS"],
+    ["comp.dualBatch", "Dual-Batch Tray", "双批次托盘"],
+    ["comp.dualPanda", "Dual-Panda Coop", "双 Panda 协同"],
+    ["comp.plates", "3.2 mm Thin Plates", "3.2 mm 薄板"],
+    ["comp.mothers", "Zero-Leak Mothers", "零泄漏母组"],
+    ["reel.all", "All Reels", "全部短片"],
+    ["reel.cat.closed", "Closed-Loop Revision", "闭环修订"],
+    ["reel.cat.scale", "2→106 Scale & 14-Color Action", "2→106 规模与 14 色动作"],
+    ["reel.cat.blind", "Blind Fault & Dual-Arm Repair", "盲故障与双臂修复"],
+    ["reel.cat.cross", "Cross-Embodiment (Panda vs SO-101)", "跨具身（Panda 对比 SO-101）"],
+    ["reel.cat.crossShort", "Cross-Embodiment (4 Robots)", "跨具身（4 种机器人）"],
+    ["reel.cat.vla", "Closed-Loop VLA Data Engine", "闭环 VLA 数据引擎"],
+    ["reel.cat.model", "Model-Designed Skylight & Guitar", "模型设计的天窗与吉他"],
+    ["reel.cat.flagship", "Flagship", "旗舰"],
+    ["reel.flagshipTitle", "Codebrick Official Flagship Demo", "Codebrick 官方旗舰演示"],
+    ["reel.flagshipSub", "1080p RTX Studio · English VO", "1080p RTX 工作室 · 英语旁白"],
+    ["reel.flagshipProv", "Flagship Film", "旗舰影片"],
+    ["reel.mb", "{n} MB", "{n} MB"],
+    ["rua.badge", "CODEBRICK-RUA / EFE · 5-AXIS SUMMARY", "CODEBRICK-RUA / EFE · 五轴摘要"],
+    ["rua.suite", "Closed-Loop Benchmark Suite", "闭环基准套件"],
+    ["rua.episodes", "{a}/{b} episodes · DeepSeek-V4.1-Flash", "{a}/{b} 回合 · DeepSeek-V4.1-Flash"],
+    ["rua.filter", "Filter Evaluated Cases →", "筛选已评估任务 →"],
+    ["rua.delta", "Δ_code (EFE − Pure)", "Δ_code（EFE − Pure）"],
+    ["rua.deltaSub", "Code-REPL gain", "代码 REPL 增益"],
+    ["rua.shared", "{n} shared cases", "{n} 个共享任务"],
+    ["rua.healthy", "Healthy Zero-Touch", "健康零接触"],
+    ["rua.pairs", "Cat-D restraint ({n} pairs)", "D 类克制（{n} 对）"],
+    ["rua.stud", "Stud Recall / Geom IoU", "凸点召回 / 几何 IoU"],
+    ["rua.vdr", "VDR done: {n}", "VDR 完成：{n}"],
+    ["rua.cclass", "C-Class Preservation", "C 类保持"],
+    ["rua.clean", "Policy clean: {n}", "策略干净：{n}"],
+    ["rua.cost", "Avg Cost / Episode", "每回合平均成本"],
+    ["rua.recovery", "Self-recovery: {n}", "自恢复：{n}"],
+    ["rua.suiteN", "Suite {n}", "套件 {n}"],
+    ["lb.empty", "No completed model evaluations in this benchmark panel yet.", "此基准面板尚无已完成的模型评测。"],
+    ["lb.batches", "{n} batch(es) · In {tok} tok", "{n} 个批次 · 输入 {tok} tok"],
+    ["lb.proxy", "{n} batch(es) · Proxy telemetry", "{n} 个批次 · 代理遥测"],
+    ["lb.naProxy", "N/A (proxy)", "不适用（代理）"],
+    ["lb.inspect", "Inspect Runs", "查看运行"],
+    ["lb.epCost", "/ep", "/回合"],
+    ["suite.empty", "No evaluation suites found.", "未找到评测套件。"],
+    ["suite.protoRua", "Codebrick-RUA / EFE", "Codebrick-RUA / EFE"],
+    ["suite.protoLoop", "Closed-Loop Policy", "闭环策略"],
+    ["suite.pending", "Pending", "待定"],
+    ["suite.open", "Open Replays", "打开回放"],
+    ["case.count", "Showing {shown} / {total} tasks", "显示 {shown} / {total} 个任务"],
+    ["case.countEval", "Showing {shown} / {total} tasks ({eval} evaluated)", "显示 {shown} / {total} 个任务（已评估 {eval}）"],
+    ["case.empty", "No tasks match the current filter criteria.", "没有任务符合当前筛选条件。"],
+    ["case.pass", "✓ PASS", "✓ 通过"],
+    ["case.passN", "✓ PASS ×{n}", "✓ 通过 ×{n}"],
+    ["case.stud", "Stud {n}%", "凸点 {n}%"],
+    ["case.runs", "{n} Run", "{n} 次运行"],
+    ["case.runsN", "{n} Runs", "{n} 次运行"],
+    ["case.lite", "Lite", "精简"],
+    ["case.bpPages", "{n}p BP", "{n} 页蓝图"],
+    ["case.pcs", "pcs", "件"],
+    ["case.prot", "prot", "受保护"],
+    ["case.assembly", "Assembly", "装配"],
+    ["case.loadRemain", "Load More ({n} remaining)", "加载更多（剩余 {n}）"],
+    ["case.qa3d", "Open 3D CAD Studio", "打开 3D CAD 工作室"],
+    ["case.qaBp", "Inspect Track V Blueprint", "检视 Track V 蓝图"],
+    ["case.qaReplay", "Watch Model Replay", "观看模型回放"],
+    ["mini.pass", "PASS", "通过"],
+    ["mini.fail", "FAIL", "失败"],
+    ["mini.pure", "Pure", "Pure"],
+    ["mini.efe", "EFE", "EFE"],
+    ["cm.loading", "Loading {id}…", "正在加载 {id}…"],
+    ["cm.failed", "Failed to load {id}: {msg}", "加载 {id} 失败：{msg}"],
+    ["cm.sub", "Mother {m} · {fam} · {layers} Layers · Origin {origin} · Seed {seed}", "母组 {m} · {fam} · {layers} 层 · 来源 {origin} · 种子 {seed}"],
+    ["cm.cat", "{id} · Cat {cat}", "{id} · {cat} 类"],
+    ["cm.trackBadge", "Track V · {n}p", "Track V · {n} 页"],
+    ["cm.layersWord", "Layers", "层"],
+    ["cm.kv.target", "Target / Actionable", "目标 / 可操作"],
+    ["cm.kv.tray", "Workcell Supply Tray", "工作单元供料托盘"],
+    ["cm.kv.budget", "Sim / Wall Budget", "仿真 / 墙钟预算"],
+    ["cm.kv.turns", "RUA/EFE Turn Budget", "RUA/EFE 回合预算"],
+    ["cm.kv.turnsVal", "{n} turns", "{n} 回合"],
+    ["cm.kv.prot", "Protected Bricks / Edges", "受保护积木 / 边"],
+    ["cm.kv.protVal", "{p} pcs / {e} edges", "{p} 件 / {e} 边"],
+    ["cm.kv.phys", "Physics Qualification", "物理合格"],
+    ["cm.kv.verified", "Verified (384/384)", "已核验 (384/384)"],
+    ["cm.kv.pending", "Pending", "待定"],
+    ["cm.vis.head", "Head depth Δ:", "主视角深度 Δ："],
+    ["cm.vis.wrist", "Wrist depth Δ:", "腕部深度 Δ："],
+    ["cm.vis.visible", "visible {n}%", "可见 {n}%"],
+    ["cm.vis.marginal", "Marginal Visibility (Dev-Only)", "边缘可见（仅开发集）"],
+    ["cm.noRuns", "No real model evaluation runs recorded for this task yet.", "此任务尚无真实模型评测运行。"],
+    ["cm.replay", "Replay", "回放"],
+    ["cm.stud", "Stud", "凸点"],
+    ["cm.iou", "IoU", "IoU"],
+    ["cm.brk", "brk", "断裂"],
+    ["cm.view.split", "Split: Render + 3D", "分屏：渲染 + 3D"],
+    ["cm.view.track", "Track V Blueprint", "Track V 蓝图"],
+    ["cm.view.trackN", "Track V Blueprint ({n}p)", "Track V 蓝图（{n} 页）"],
+    ["cm.view.studio", "3D CAD Studio", "3D CAD 工作室"],
+    ["cm.view.head", "Head Final", "主视角终帧"],
+    ["cm.view.wrist", "Wrist Cam", "腕部相机"],
+    ["cm.view.closeup", "Macro Closeup", "微距特写"],
+    ["cm.view.dual", "Fault vs Healthy", "故障对比健康"],
+    ["cm.view.heat", "T3 Diff Heatmap", "T3 差分热图"],
+    ["cm.rtx", "RTX PHYSICS RENDER", "RTX 物理渲染"],
+    ["cm.trackPage", "TRACK V BLUEPRINT (P1/{n})", "TRACK V 蓝图（第 1/{n} 页）"],
+    ["cm.toRender", "Switch to RTX Render", "切换到 RTX 渲染"],
+    ["cm.toBp", "Switch to Blueprint", "切换到蓝图"],
+    ["cm.trackCap", "OFFICIAL TRACK V VISUAL BLUEPRINT · PAGE {a} / {b}", "官方 TRACK V 视觉蓝图 · 第 {a} / {b} 页"],
+    ["cm.lbTrack", "{id} · Track V Blueprint (Page {a}/{b})", "{id} · Track V 蓝图（第 {a}/{b} 页）"],
+    ["cm.lbRtx", "{id} · RTX Physics Render", "{id} · RTX 物理渲染"],
+    ["cm.lbBp", "{id} · Track V Blueprint", "{id} · Track V 蓝图"],
+    ["heat.headDiff", "HEAD · PIXEL-DIFF HEATMAP", "主视角 · 像素差分热图"],
+    ["heat.wristDiff", "WRIST · PIXEL-DIFF HEATMAP", "腕部 · 像素差分热图"],
+    ["heat.headFault", "HEAD · PRE-REPAIR FAULT", "主视角 · 修复前故障"],
+    ["heat.headHealthy", "HEAD · HEALTHY CONTROL", "主视角 · 健康对照"],
+    ["heat.headDepth", "HEAD · FAULT DEPTH", "主视角 · 故障深度"],
+    ["heat.wristFault", "WRIST · PRE-REPAIR FAULT", "腕部 · 修复前故障"],
+    ["insp.plate", "3.2 mm Thin Plate", "3.2 mm 薄板"],
+    ["insp.brick", "{n}-Plate Brick", "{n} 板积木"],
+    ["insp.base", "Baseplate / Leaf", "底板 / 叶节点"],
+    ["insp.protected", "PROTECTED", "受保护"],
+    ["insp.color", "Color:", "颜色："],
+    ["insp.conn", "Connections ({n}):", "连接（{n}）："],
+    ["insp.allLayers", "All Layers (L0–L{n})", "全部层（L0–L{n}）"],
+    ["insp.layers", "L0–L{a} / L{b}", "L0–L{a} / L{b}"],
+    ["meta.progress", "Build Progress", "搭建进度"],
+    ["meta.stack", "Layer Stack", "层堆叠"],
+    ["meta.theme", "Color Theme", "配色主题"],
+    ["meta.palette", "ABS Palette:", "ABS 色板："],
+    ["live.archiveMeta", "Published Archive · {total} indexed episodes ({pass} strict passes) · Interactive replay ready", "已发布归档 · {total} 个已索引回合（{pass} 次严格通过）· 交互回放就绪"],
+    ["live.syncMeta", "Last synced {time} · {run} active live stream(s) · {total} total indexed episodes", "最近同步 {time} · {run} 路活跃实时流 · 共 {total} 个已索引回合"],
+    ["live.syncErr", "Sync error: {msg}", "同步错误：{msg}"],
+    ["live.batches", "All Batches ({n})", "全部批次（{n}）"],
+    ["live.models", "All Models ({n})", "全部模型（{n}）"],
+    ["live.streams", "{n} LIVE STREAM", "{n} 路实时流"],
+    ["live.streamsN", "{n} LIVE STREAMS", "{n} 路实时流"],
+    ["live.standby", "REPLAY STANDBY · LATEST RUNS", "回放待命 · 最近运行"],
+    ["live.compare", "SIDE-BY-SIDE COMPARISON ({n})", "并排对比（{n}）"],
+    ["live.emptyTitle", "No Active Evaluation Streams", "没有活跃的评测流"],
+    ["live.emptyBody", "Launch run_freeze300_model_eval.py to stream live camera feeds and closed-loop scripts here.", "启动 run_freeze300_model_eval.py，即可在此串流实时相机与闭环脚本。"],
+    ["live.running", "Running…", "运行中…"],
+    ["live.theater", "Theater", "剧场"],
+    ["live.headFrames", "HEAD · {n} frames", "主视角 · {n} 帧"],
+    ["live.awaitHead", "Awaiting HEAD frame…", "等待主视角帧…"],
+    ["live.wrist", "WRIST", "腕部"],
+    ["live.turnsCap", "Turns / Cap", "回合 / 上限"],
+    ["live.simWall", "Sim / Wall", "仿真 / 墙钟"],
+    ["live.outReason", "Out / Reason", "输出 / 推理"],
+    ["live.score", "Score", "得分"],
+    ["live.awaitLog", "Awaiting next action or model reply…", "等待下一动作或模型回复…"],
+    ["live.stopReason", "Stop reason: {r}", "停止原因：{r}"],
+    ["arch.live", "{n} Live", "{n} 实时"],
+    ["arch.pass", "{n} Pass", "{n} 通过"],
+    ["arch.failed", "{n} Failed", "{n} 失败"],
+    ["arch.total", "{n} Total", "{n} 总计"],
+    ["arch.empty", "No evaluation runs match the current filters.", "没有评测运行符合当前筛选。"],
+    ["arch.noFrame", "No frame", "无画面"],
+    ["arch.pose", "Pose / Edges", "位姿 / 边"],
+    ["arch.turns", "Turns / Wall", "回合 / 墙钟"],
+    ["arch.tok", "Output Tok", "输出 Token"],
+    ["arch.open", "Open Theater", "打开剧场"],
+    ["arch.pin", "Pin", "固定"],
+    ["arch.pinned", "Pinned ✓", "已固定 ✓"],
+    ["arch.na", "N/A", "不适用"],
+    ["rm.sub", "Batch {batch} · Sim {sim}s / {budget}s · Wall {wall} · Stop: {stop}", "批次 {batch} · 仿真 {sim}s / {budget}s · 墙钟 {wall} · 停止：{stop}"],
+    ["rm.stopRunning", "running", "运行中"],
+    ["rm.check", "Check:", "检查："],
+    ["rm.stages", "STAGES", "阶段"],
+    ["rm.rev", "{n} rev", "{n} 次修订"],
+    ["rm.v2", "V2 AUDIT", "V2 审计"],
+    ["rm.strictPass", "Strict: PASS", "严格：通过"],
+    ["rm.strictFail", "Strict: FAIL", "严格：失败"],
+    ["rm.studRecall", "Stud Recall: {n}%", "凸点召回：{n}%"],
+    ["rm.giou", "Geom IoU: {n}%", "几何 IoU：{n}%"],
+    ["rm.vdr", "VDR (Declared Done)", "VDR（声明完成）"],
+    ["rm.breaks", "Protected Breaks: {n}", "受保护断裂：{n}"],
+    ["rm.obstacle", "Obstacle Cleared: {v}", "障碍已清除：{v}"],
+    ["rm.yes", "YES", "是"],
+    ["rm.no", "NO", "否"],
+    ["rm.zero", "Zero-Touch: {v}", "零接触：{v}"],
+    ["rm.cost", "Cost: ${n}", "成本：${n}"],
+    ["rm.verdict", "Final Strict Verdict:", "最终严格结论："],
+    ["rm.edges", "Edges {a}/{b} · Extra {e} · In {inn} (cache {cache}) · Out {out} (reason {reason})", "边 {a}/{b} · 多余 {e} · 输入 {inn}（缓存 {cache}）· 输出 {out}（推理 {reason}）"],
+    ["rm.brick", "Brick", "积木"],
+    ["rm.posErr", "Pos Err (≤ 2 mm)", "位置误差（≤ 2 mm）"],
+    ["rm.angErr", "Ang Err (≤ 5°)", "角度误差（≤ 5°）"],
+    ["rm.passCol", "Pass", "通过"],
+    ["rm.active", "Active run · {turns} turns · {steps} physics steps ({sim}s) · In {inn} / Out {out} tok", "进行中 · {turns} 回合 · {steps} 物理步（{sim}s）· 输入 {inn} / 输出 {out} tok"],
+    ["rm.loadFail", "Failed to load episode: {msg}", "加载回合失败：{msg}"],
+    ["rm.noDecision", "No decision text for this turn.", "本回合没有决策文本。"],
+    ["rm.fromScript", "from script", "来自脚本"],
+    ["rm.contactStop", "contact stop", "接触停止"],
+    ["rm.stepWord", "step", "步骤"],
+    ["rm.probeWord", "probe", "探测"],
+    ["rm.turnTitle", "Turn {n}", "回合 {n}"],
+    ["rm.turnTip", "Turn {n} · {phase} · {status}", "回合 {n} · {phase} · {status}"],
+    ["rm.turnAria", "Turn {n} {phase}", "回合 {n} {phase}"],
+    ["rm.new", "· NEW", "· 新"],
+    ["rm.closeup", "· CLOSEUP", "· 特写"],
+    ["rm.contact", "contact: {s}", "接触：{s}"],
+    ["rm.forceTitle", "Force XYZ (N)", "力 XYZ（N）"],
+    ["rm.errTitle", "Position Error XYZ (m)", "位置误差 XYZ（m）"],
+    ["rm.soft", "soft-timeout", "软超时"],
+    ["rm.tokIn", "in {n} (cache {c})", "输入 {n}（缓存 {c}）"],
+    ["rm.tokOut", "out {n} (reason {r})", "输出 {n}（推理 {r}）"],
+    ["rm.noAct", "Initial dual-camera observation (no model action yet).", "初始双相机观测（尚无模型动作）。"],
+    ["rm.thinking", "Model reasoning & synthesizing next control script…", "模型正在推理并合成下一步控制脚本…"],
+    ["rm.final", "Episode complete — displaying final cameras and strict scorecard.", "回合结束——正在显示最终相机与严格记分卡。"],
+    ["rm.awaitSub", "Awaiting script submission…", "等待脚本提交…"],
+    ["rm.noLog", "(no stdout/stderr output)", "（无 stdout/stderr 输出）"],
+    ["rm.lbTurn", "Turn {n} · {label}", "回合 {n} · {label}"],
+    ["cmd.empty", "No matching tasks, reels, or runs.", "没有匹配的任务、短片或运行。"],
+    ["cmd.reel", "REEL", "短片"],
+    ["cmd.held", "Held-Out", "留出集 (Held-Out)"],
+    ["cmd.dev", "Dev", "开发集 (Dev)"],
+    ["cmd.pcs", "{n} pcs · {tier} · {split}", "{n} 件 · {tier} · {split}"],
+    ["lbx.fallback", "Reference Figure", "参考图"],
+    ["tab.liveCount", "{n} LIVE", "{n} 实时"],
+    ["top.live", "{n} LIVE", "{n} 实时"],
+    ["bp.export", "Export ★ ({n})", "导出 ★（{n}）"],
+    ["bp.toast.remove", "Removed from shortlist ({n} saved)", "已从收藏移除（已保存 {n}）"],
+    ["bp.toast.add", "★ Shortlisted ({n} saved)", "★ 已收藏（已保存 {n}）"],
+    ["bp.toast.none", "No blueprints shortlisted yet — click ☆ on any card first.", "尚未收藏蓝图——请先点击卡片上的 ☆。"],
+    ["bp.toast.exported", "Exported {n} shortlisted blueprints", "已导出 {n} 个收藏蓝图"],
+    ["bp.loading", "Loading compiled blueprints & 3D CAD geometries…", "正在加载编译蓝图与 3D CAD 几何…"],
+    ["bp.loadFail", "Failed to load Blueprint Library: {msg}", "加载蓝图库失败：{msg}"],
+    ["bp.stat.v3", "★ CASEBANK-V3", "★ CASEBANK-V3"],
+    ["bp.stat.v3sub", "300 new HD tasks · 0 ST2B", "300 个新 HD 任务 · 0 ST2B"],
+    ["bp.stat.crafted", "CRAFTED MICRO-SETS", "手工微套装"],
+    ["bp.stat.craftedSub", "64 Hand-crafted · 32 SO-101", "64 个手工 · 32 个 SO-101"],
+    ["bp.stat.oracle", "✓ ORACLE READY", "✓ 预言机就绪"],
+    ["bp.stat.oracleSub", "{n} Real LEGO & MOC", "{n} 个真实乐高与 MOC"],
+    ["bp.stat.creative", "CREATIVE MOC & NEW", "创意 MOC 与新品"],
+    ["bp.stat.creativeSub", "Oracle Ready ({n} total)", "预言机就绪（共 {n}）"],
+    ["bp.stat.omr", "REAL LEGO OMR HD", "真实乐高 OMR HD"],
+    ["bp.stat.all", "ALL ARCHIVE", "全部归档"],
+    ["bp.stat.allSub", "7 unified pools", "7 个统一池"],
+    ["bp.stat.star", "★ SHORTLISTED", "★ 已收藏"],
+    ["bp.stat.starSub", "Saved in browser", "保存在浏览器中"],
+    ["bp.showing", "Showing {shown} of {total} blueprints", "显示 {shown} / {total} 张蓝图"],
+    ["bp.empty", "No blueprints match the active filters. Try clearing search or toggling off a chip.", "没有蓝图符合当前筛选。请清除搜索或关闭某个筛选。"],
+    ["bp.more", "Load {step} More ({rem} remaining)", "再加载 {step} 个（剩余 {rem}）"],
+    ["bp.cardAria", "Inspect blueprint {title}", "检视蓝图 {title}"],
+    ["bp.starTitle", "Toggle shortlist", "切换收藏"],
+    ["bp.pcsLayers", "{p} pcs · {l}L", "{p} 件 · {l} 层"],
+    ["bp.pool.crafted_microset", "Crafted Micro-Set", "手工微套装"],
+    ["bp.pool.ldraw_creative", "Creative MOCs & New Sets", "创意 MOC 与新套装"],
+    ["bp.pool.omr_hd", "Real LEGO HD", "真实乐高 HD"],
+    ["bp.pool.st2b_hd", "ST2B HD (19 Classes)", "ST2B HD（19 类）"],
+    ["bp.pool.10k_train", "10k Train Pool", "10k 训练池"],
+    ["bp.pool.casebank_v2", "Casebank-v2", "Casebank-v2"],
+    ["bp.pool.casebank_v1", "Casebank-v1", "Casebank-v1"],
+    ["bp.pool.casebank_v3", "Casebank-v3", "Casebank-v3"],
+    ["bp.src.LDraw_OMR", "Real LEGO · OMR", "真实乐高 · OMR"],
+    ["bp.src.LDraw_Forum_MOC", "Community MOC", "社区 MOC"],
+    ["bp.src.LDraw_Forum_Official", "Forum New Sets", "论坛新套装"],
+    ["bp.src.GitHub_LDraw_MOC", "GitHub MOC", "GitHub MOC"],
+    ["bp.src.st2b_hd", "ST2B HD", "ST2B HD"],
+    ["bp.src.crafted_microset", "Crafted Micro-Set", "手工微套装"],
+    ["bp.src.StableText2Brick", "StableText2Brick", "StableText2Brick"],
+    ["bp.src.procedural_compact", "Procedural", "程序生成"],
+    ["bp.src.workbenchmark", "WorkBenchMark", "WorkBenchMark"],
+    ["bp.src.custom_design", "Custom Design", "自定义设计"],
+    ["bp.src.freeze_v1_dev_train", "v1 Dev Train", "v1 开发集训练"],
+    ["bp.src.APEX-MR", "APEX-MR", "APEX-MR"],
+    ["bp.mode.omr_extended", "OMR HD 100%", "OMR HD 100%"],
+    ["bp.mode.omr_extended_core", "OMR HD Core", "OMR HD 核心"],
+    ["bp.mode.omr_exact", "OMR Exact", "OMR 精确"],
+    ["bp.mode.omr_dp_retiled", "OMR DP-Retiled", "OMR DP 重铺"],
+    ["bp.mode.omr_cuboid_core", "OMR Cuboid Core", "OMR 方块核心"],
+    ["bp.mode.exactLabel", "Exact", "精确"],
+    ["bp.mode.v1_adapted", "v1 Adapted", "v1 适配"],
+    ["bp.mode.v1_original", "v1 Original", "v1 原始"],
+    ["bp.badge.crafted", "Crafted", "手工"],
+    ["bp.badge.moc", "Community MOC", "社区 MOC"],
+    ["bp.badge.forumNew", "Forum New Set", "论坛新套装"],
+    ["bp.badge.hd", "Real LEGO HD", "真实乐高 HD"],
+    ["bp.badge.st2b", "ST2B HD", "ST2B HD"],
+    ["bp.badge.hand", "Hand-Crafted HD", "手工 HD"],
+    ["bp.badge.finished", "HD Finished", "HD 成品"],
+    ["bp.badge.10k", "10k Train", "10k 训练"],
+    ["bp.tag.oracle", "✓ Oracle", "✓ 预言机"],
+    ["bp.tag.gold", "GOLD {n}", "金牌 {n}"],
+    ["bp.tag.slopes", "Slopes", "斜坡"],
+    ["bp.tag.arches", "Arches", "拱"],
+    ["bp.tag.panels", "Panels", "面板"],
+    ["bp.tag.wedges", "Wedges", "楔形"],
+    ["bp.tag.jumper", "Jumper", "跳点"],
+    ["bp.tag.rounds", "Rounds", "圆形"],
+    ["bp.tag.tiles", "Tiles", "光面板"],
+    ["bp.tag.glass", "Glass", "玻璃"],
+    ["bp.tag.plates", "{n} plates", "{n} 块薄板"],
+    ["bp.tag.fit", "{n}% fit", "{n}% 贴合"],
+    ["bp.tag.sub", "Sub-part", "子件"],
+    ["bp.tag.bimanual", "Bimanual", "双臂"],
+    ["bpm.layerPcs", "L0–L{l} ({n} pcs)", "L0–L{l}（{n} 件）"],
+    ["bpm.layerVis", "L0–L{l} ({a}/{b} pcs)", "L0–L{l}（{a}/{b} 件）"],
+    ["bpm.inspLine", "{type} · color {color} · studs {w}×{h} · z={z0}..{z1}p (Layer {layer})", "{type} · 颜色 {color} · 凸点 {w}×{h} · z={z0}..{z1}p（第 {layer} 层）"],
+    ["bpm.wordColor", "color", "颜色"],
+    ["bpm.wordStuds", "studs", "凸点"],
+    ["bpm.wordLayer", "Layer", "层"],
+    ["bpm.id", "Blueprint ID", "蓝图 ID"],
+    ["bpm.poolSplit", "Pool / Split", "池 / 划分"],
+    ["bpm.source", "Source", "来源"],
+    ["bpm.mode", "Import Mode", "导入模式"],
+    ["bpm.dims", "Dimensions", "尺寸"],
+    ["bpm.dimsVal", "{p} pcs · {l} layers · {plates} thin plates · Plate {bp}", "{p} 件 · {l} 层 · {plates} 块薄板 · 底板 {bp}"],
+    ["bpm.set", "Real LEGO Set", "真实乐高套装"],
+    ["bpm.theme", "Theme / Year", "主题 / 年份"],
+    ["bpm.submodel", "LDraw Submodel", "LDraw 子模型"],
+    ["bpm.full", "Full/Semantic", "完整/语义"],
+    ["bpm.subpart", "Sub-part", "子件"],
+    ["bpm.fidelity", "Cuboid Fidelity", "方块保真度"],
+    ["bpm.retained", "{n}% retained", "保留 {n}%"],
+    ["bpm.leaves", "{n} source leaves", "{n} 个源叶"],
+    ["bpm.family", "Family / Category", "族 / 类别"],
+    ["bpm.cases", "Casebank-v1 Tasks", "Casebank-v1 任务"],
+    ["bpm.color", "Color Policy", "颜色策略"],
+    ["bpm.license", "License", "许可"],
+    ["bpm.oracle", "Oracle Ready: {v}", "预言机就绪：{v}"],
+    ["bpm.panda", "Panda Single: {v}", "单 Panda：{v}"],
+    ["bpm.r1", "R1-Lite: {v}", "R1-Lite：{v}"],
+    ["bpm.dual", "Dual-Panda: {v}", "双 Panda：{v}"],
+    ["bpm.so", "SO-101: {v}", "SO-101：{v}"],
+    ["bpm.needBi", "Requires Bimanual Active Support", "需要双臂主动扶持"],
+    ["common.yes", "✓", "✓"],
+    ["common.no", "✕", "✕"],
+    ["track.subEn", "English", "英语"],
+    ["live.unpinToast", "Unpinned from Live Broadcast Wall", "已从实时直播墙取消固定"],
+    ["live.pinToast", "Pinned to Live Broadcast Wall", "已固定到实时直播墙"],
+    ["case.dualBatch", "Dual-Batch", "双批次"],
+    ["case.dualArm", "Dual-Arm", "双臂"],
+    ["case.color14", "14-Color", "14 色"],
+    ["case.dualPanda", "Dual-Panda", "双 Panda"],
+    ["case.liteV0", "Lite-v0", "精简集 v0"],
+    ["funnel.name.r1lite_dual_v1", "Galaxea R1 Lite", "Galaxea R1 Lite"],
+    ["funnel.spec.r1lite_dual_v1", "Dual 6-DoF · 80 mm Jaw", "双 6 自由度 · 80 mm 夹爪"],
+    ["funnel.name.dual_panda_v1", "Dual Franka Panda", "双 Franka Panda"],
+    ["funnel.spec.dual_panda_v1", "Dual 7-DoF · 68 mm Opposed", "双 7 自由度 · 68 mm 对置"],
+    ["funnel.name.panda_single_v1", "Franka Panda", "Franka Panda"],
+    ["funnel.spec.panda_single_v1", "Single 7-DoF · 68 mm Jaw", "单 7 自由度 · 68 mm 夹爪"],
+    ["funnel.name.so101_single_v1", "SO-101 Desktop Arm", "SO-101 桌面臂"],
+    ["funnel.spec.so101_single_v1", "Single 5-DoF · 16 mm Jaw", "单 5 自由度 · 16 mm 夹爪"],
+    ["lb.liveN", "{n} LIVE", "{n} 实时"],
+    ["vla.psnrBadge", "{n} dB PSNR · LEROBOT", "{n} dB PSNR · LEROBOT"],
+    ["tpg.badge", "TPG {a}/{b} · R1 LITE {c}/{d} · SO-101 {e}/{f}", "TPG {a}/{b} · R1 LITE {c}/{d} · SO-101 {e}/{f}"],
+  ];
+
+  const EN = Object.create(null);
+  const ZH = Object.create(null);
+  for (let i = 0; i < PAIRS.length; i++) {
+    EN[PAIRS[i][0]] = PAIRS[i][1];
+    ZH[PAIRS[i][0]] = PAIRS[i][2];
+  }
+  const DICT = { en: EN, zh: ZH };
+
+  const listeners = [];
+  let current = "en";
+  let didInitialCapture = false;
+  let origTitle = null;
+
+  function normalize(lang) {
+    if (lang == null) return null;
+    const value = String(lang).trim().toLowerCase().replace(/_/g, "-");
+    if (value === "zh" || value.startsWith("zh-")) return "zh";
+    if (value === "en" || value.startsWith("en-")) return "en";
+    return null;
+  }
+
+  function detectLang() {
+    try {
+      const fromQuery = normalize(new URLSearchParams(window.location.search).get("lang"));
+      if (fromQuery) return fromQuery;
+    } catch (_) { /* ignore */ }
+    try {
+      const stored = normalize(window.localStorage.getItem("codebrick_lang"));
+      if (stored) return stored;
+    } catch (_) { /* ignore */ }
+    return "en";
+  }
+
+  function interpolate(str, vars) {
+    if (!vars || typeof str !== "string") return str;
+    return str.replace(/\{(\w+)\}/g, (match, key) => (vars[key] != null ? String(vars[key]) : match));
+  }
+
+  function lookup(key) {
+    const table = DICT[current] || EN;
+    if (Object.prototype.hasOwnProperty.call(table, key)) return table[key];
+    if (current !== "en" && Object.prototype.hasOwnProperty.call(EN, key)) return EN[key];
+    return null;
+  }
+
+  function t(key, fallbackOrVars, vars) {
+    let fallback = null;
+    let values = null;
+    if (typeof fallbackOrVars === "string") {
+      fallback = fallbackOrVars;
+      if (vars && typeof vars === "object") values = vars;
+    } else if (fallbackOrVars && typeof fallbackOrVars === "object") {
+      values = fallbackOrVars;
+    }
+    let raw;
+    if (current === "en" && fallback != null) raw = fallback;
+    else {
+      const found = lookup(key);
+      if (found != null) raw = found;
+      else if (fallback != null) raw = fallback;
+      else if (Object.prototype.hasOwnProperty.call(EN, key)) raw = EN[key];
+      else raw = key;
+    }
+    return interpolate(String(raw), values);
+  }
+
+  function htmlLang() {
+    return current === "zh" ? "zh-CN" : "en";
+  }
+
+  function updateToggle() {
+    document.querySelectorAll("#lang-switch .lang-btn").forEach((btn) => {
+      const on = btn.getAttribute("data-lang") === current;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+
+  function applyTitle() {
+    if (origTitle == null) origTitle = document.title;
+    if (current === "en") document.title = origTitle;
+    else if (ZH["meta.title"]) document.title = ZH["meta.title"];
+  }
+
+  function remember(el, attr, value) {
+    if (!el.hasAttribute(attr)) el.setAttribute(attr, value);
+  }
+
+  function applyDomI18n(root) {
+    const scope = root && root.querySelectorAll ? root : document;
+    const capture = !didInitialCapture;
+    const selector = "[data-i18n], [data-i18n-html], [data-i18n-placeholder], [data-i18n-title], [data-i18n-aria-label], [data-i18n-alt]";
+    const initial = [];
+    if (scope.nodeType === 1 && scope.matches && scope.matches(selector)) initial.push(scope);
+    scope.querySelectorAll(selector).forEach((el) => initial.push(el));
+
+    if (capture) {
+      initial.forEach((el) => {
+        if (el.hasAttribute("data-i18n")) remember(el, "data-i18n-orig", el.textContent);
+        if (el.hasAttribute("data-i18n-html")) remember(el, "data-i18n-html-orig", el.innerHTML);
+        if (el.hasAttribute("data-i18n-placeholder")) remember(el, "data-i18n-placeholder-orig", el.getAttribute("placeholder") || "");
+        if (el.hasAttribute("data-i18n-title")) remember(el, "data-i18n-title-orig", el.getAttribute("title") || "");
+        if (el.hasAttribute("data-i18n-aria-label")) remember(el, "data-i18n-aria-orig", el.getAttribute("aria-label") || "");
+        if (el.hasAttribute("data-i18n-alt")) remember(el, "data-i18n-alt-orig", el.getAttribute("alt") || "");
+      });
+      didInitialCapture = true;
+    }
+
+    const htmlNodes = [];
+    if (scope.nodeType === 1 && scope.matches && scope.matches("[data-i18n-html]")) htmlNodes.push(scope);
+    scope.querySelectorAll("[data-i18n-html]").forEach((el) => htmlNodes.push(el));
+    htmlNodes.forEach((el) => {
+      if (!el.isConnected && el !== scope) return;
+      if (current === "en" && el.hasAttribute("data-i18n-html-orig")) {
+        el.innerHTML = el.getAttribute("data-i18n-html-orig");
+        return;
+      }
+      const value = lookup(el.getAttribute("data-i18n-html"));
+      if (current !== "en" && value != null) el.innerHTML = value;
+    });
+
+    const textSel = "[data-i18n], [data-i18n-placeholder], [data-i18n-title], [data-i18n-aria-label], [data-i18n-alt]";
+    const textNodes = [];
+    if (scope.nodeType === 1 && scope.matches && scope.matches(textSel)) textNodes.push(scope);
+    scope.querySelectorAll(textSel).forEach((el) => textNodes.push(el));
+    textNodes.forEach((el) => {
+      if (el.hasAttribute("data-i18n")) {
+        if (current === "en" && el.hasAttribute("data-i18n-orig")) {
+          el.textContent = el.getAttribute("data-i18n-orig");
+        } else if (current !== "en") {
+          const value = lookup(el.getAttribute("data-i18n"));
+          if (value != null) el.textContent = value;
+        }
+      }
+      if (el.hasAttribute("data-i18n-placeholder")) {
+        const next = current === "en" && el.hasAttribute("data-i18n-placeholder-orig")
+          ? el.getAttribute("data-i18n-placeholder-orig")
+          : lookup(el.getAttribute("data-i18n-placeholder"));
+        if (next != null) el.setAttribute("placeholder", next);
+      }
+      if (el.hasAttribute("data-i18n-title")) {
+        const next = current === "en" && el.hasAttribute("data-i18n-title-orig")
+          ? el.getAttribute("data-i18n-title-orig")
+          : lookup(el.getAttribute("data-i18n-title"));
+        if (next != null) el.setAttribute("title", next);
+      }
+      if (el.hasAttribute("data-i18n-aria-label")) {
+        const next = current === "en" && el.hasAttribute("data-i18n-aria-orig")
+          ? el.getAttribute("data-i18n-aria-orig")
+          : lookup(el.getAttribute("data-i18n-aria-label"));
+        if (next != null) el.setAttribute("aria-label", next);
+      }
+      if (el.hasAttribute("data-i18n-alt")) {
+        const next = current === "en" && el.hasAttribute("data-i18n-alt-orig")
+          ? el.getAttribute("data-i18n-alt-orig")
+          : lookup(el.getAttribute("data-i18n-alt"));
+        if (next != null) el.setAttribute("alt", next);
+      }
+    });
+  }
+
+  function setLang(lang) {
+    const next = normalize(lang);
+    if (!next) return current;
+    current = next;
+    try { window.localStorage.setItem("codebrick_lang", next); } catch (_) { /* ignore */ }
+    document.documentElement.lang = htmlLang();
+    applyTitle();
+    updateToggle();
+    applyDomI18n(document);
+    listeners.slice().forEach((fn) => {
+      try { fn(next); } catch (err) { console.error(err); }
+    });
+    return current;
+  }
+
+  function onChange(fn) {
+    if (typeof fn !== "function") return function () {};
+    listeners.push(fn);
+    return function () {
+      const idx = listeners.indexOf(fn);
+      if (idx >= 0) listeners.splice(idx, 1);
+    };
+  }
+
+  function bindSwitch() {
+    const root = document.getElementById("lang-switch");
+    if (!root || root.dataset.bound === "1") return;
+    root.dataset.bound = "1";
+    root.addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-lang]");
+      if (!btn || !root.contains(btn)) return;
+      setLang(btn.getAttribute("data-lang"));
+    });
+  }
+
+  function boot() {
+    current = detectLang();
+    document.documentElement.lang = htmlLang();
+    applyTitle();
+    updateToggle();
+    applyDomI18n(document);
+    bindSwitch();
+  }
+
+  window.CodebrickI18n = {
+    getLang: function () { return current; },
+    setLang: setLang,
+    t: t,
+    applyDomI18n: applyDomI18n,
+    onChange: onChange,
+  };
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
